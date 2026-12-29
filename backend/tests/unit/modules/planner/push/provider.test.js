@@ -1,0 +1,266 @@
+const { mkdtemp, readFile } = require('node:fs/promises');
+const { EventEmitter } = require('node:events');
+const http = require('node:http');
+const path = require('node:path');
+const os = require('node:os');
+const {
+    createPushProvider,
+} = require('../../../../../modules/planner/push/provider');
+
+test('deterministic sink is test-only and stores no subscription secret', async () => {
+    const directory = await mkdtemp(
+        path.join(os.tmpdir(), 'life-planner-push-')
+    );
+    const sinkPath = path.join(directory, 'push.jsonl');
+    expect(() =>
+        createPushProvider({
+            nodeEnv: 'production',
+            sinkPath,
+            webPush: {},
+            validate: jest.fn(),
+        })
+    ).toThrow('TEST_PUSH_SINK_FORBIDDEN');
+    const validate = jest.fn(async () => ({
+        addresses: ['93.184.216.34'],
+    }));
+    const provider = createPushProvider({
+        nodeEnv: 'test',
+        sinkPath,
+        webPush: {},
+        validate,
+    });
+    await provider.send(
+        {
+            endpoint: 'https://push.example.test/sub-1',
+            keys: { auth: 'secret-a', p256dh: 'secret-p' },
+            approved_addresses: ['93.184.216.34'],
+        },
+        { block_uid: 'block-1', title: 'Practice' }
+    );
+    expect(await readFile(sinkPath, 'utf8')).toBe(
+        '{"block_uid":"block-1","title":"Practice"}\n'
+    );
+    expect(validate).toHaveBeenCalledTimes(1);
+});
+function requestHarness(statusCode, { autoEnd = true } = {}) {
+    const httpsRequest = jest.fn((_url, options, callback) => {
+        const request = new EventEmitter();
+        request.setTimeout = jest.fn((_, handler) => {
+            request.requestTimeout = handler;
+        });
+        request.destroy = jest.fn((error) =>
+            queueMicrotask(() => request.emit('error', error))
+        );
+        request.end = () => {
+            const response = new EventEmitter();
+            response.statusCode = statusCode;
+            response.resume = jest.fn();
+            response.setTimeout = jest.fn((_, handler) => {
+                response.responseTimeout = handler;
+            });
+            response.destroy = jest.fn((error) =>
+                queueMicrotask(() => response.emit('error', error))
+            );
+            request.response = response;
+            callback(response);
+            if (autoEnd) queueMicrotask(() => response.emit('end'));
+        };
+        request.options = options;
+        return request;
+    });
+    return httpsRequest;
+}
+test('real provider pins the approved connect address and makes exactly one request', async () => {
+    const validate = jest.fn(async () => ({
+        addresses: ['93.184.216.34'],
+    }));
+    const webPush = {
+        generateRequestDetails: jest.fn(() => ({
+            endpoint: 'https://push.example.test/x',
+            method: 'POST',
+            headers: {},
+            body: Buffer.from('sealed'),
+        })),
+    };
+    const httpsRequest = requestHarness(201);
+    const provider = createPushProvider({
+        nodeEnv: 'test',
+        sinkPath: '',
+        webPush,
+        validate,
+        httpsRequest,
+    });
+    const subscription = {
+        endpoint: 'https://push.example.test/x',
+        keys: { auth: 'a', p256dh: 'p' },
+        approved_addresses: ['93.184.216.34'],
+    };
+    await provider.send(subscription, {
+        block_uid: 'block-1',
+        title: 'Practice',
+    });
+    expect(validate).toHaveBeenCalledWith(subscription.endpoint);
+    expect(httpsRequest).toHaveBeenCalledTimes(1);
+    const lookup = httpsRequest.mock.calls[0][1].agent.options.lookup;
+    const callback = jest.fn();
+    lookup('push.example.test', {}, callback);
+    expect(callback).toHaveBeenCalledWith(null, '93.184.216.34', 4);
+});
+test('DNS-set change and redirect both fail without a second request', async () => {
+    const subscription = {
+        endpoint: 'https://push.example.test/x',
+        keys: { auth: 'a', p256dh: 'p' },
+        approved_addresses: ['93.184.216.34'],
+    };
+    const webPush = {
+        generateRequestDetails: jest.fn(() => ({
+            endpoint: subscription.endpoint,
+            method: 'POST',
+            headers: {},
+            body: Buffer.alloc(0),
+        })),
+    };
+    const reboundRequest = requestHarness(201);
+    const rebound = createPushProvider({
+        nodeEnv: 'test',
+        webPush,
+        httpsRequest: reboundRequest,
+        validate: async () => ({ addresses: ['93.184.216.35'] }),
+    });
+    await expect(rebound.send(subscription, {})).rejects.toMatchObject({
+        code: 'INVALID_PUSH_ENDPOINT',
+    });
+    expect(reboundRequest).not.toHaveBeenCalled();
+    const redirectRequest = requestHarness(302);
+    const redirect = createPushProvider({
+        nodeEnv: 'test',
+        webPush,
+        httpsRequest: redirectRequest,
+        validate: async () => ({ addresses: ['93.184.216.34'] }),
+    });
+    await expect(redirect.send(subscription, {})).rejects.toThrow(
+        'PUSH_REDIRECT_FORBIDDEN'
+    );
+    expect(redirectRequest).toHaveBeenCalledTimes(1);
+});
+test.each([
+    [
+        'request-error',
+        (request) =>
+            request.emit(
+                'error',
+                Object.assign(new Error('socket reset'), { code: 'ECONNRESET' })
+            ),
+        'socket reset',
+    ],
+    [
+        'request-timeout',
+        (request) => request.requestTimeout(),
+        'PUSH_REQUEST_TIMEOUT',
+    ],
+    [
+        'response-error',
+        (request) =>
+            request.response.emit('error', new Error('response reset')),
+        'response reset',
+    ],
+    [
+        'response-timeout',
+        (request) => request.response.responseTimeout(),
+        'PUSH_RESPONSE_TIMEOUT',
+    ],
+    [
+        'response-aborted',
+        (request) => request.response.emit('aborted'),
+        'PUSH_RESPONSE_ABORTED',
+    ],
+    [
+        'response-close-before-end',
+        (request) => request.response.emit('close'),
+        'PUSH_RESPONSE_CLOSED',
+    ],
+])('settles exactly once on %s', async (_label, trigger, message) => {
+    const subscription = {
+        endpoint: 'https://push.example.test/x',
+        keys: { auth: 'a', p256dh: 'p' },
+        approved_addresses: ['93.184.216.34'],
+    };
+    const webPush = {
+        generateRequestDetails: jest.fn(() => ({
+            endpoint: subscription.endpoint,
+            method: 'POST',
+            headers: {},
+            body: Buffer.alloc(0),
+        })),
+    };
+    const httpsRequest = requestHarness(201, { autoEnd: false });
+    const provider = createPushProvider({
+        nodeEnv: 'test',
+        webPush,
+        httpsRequest,
+        validate: async () => ({ addresses: ['93.184.216.34'] }),
+    });
+    const promise = provider.send(subscription, {});
+    await new Promise(setImmediate);
+    const request = httpsRequest.mock.results[0].value;
+    trigger(request);
+    request.emit('error', new Error('late request error'));
+    request.response?.emit('end');
+    await expect(promise).rejects.toMatchObject({ message });
+    expect(httpsRequest).toHaveBeenCalledTimes(1);
+});
+test('real ClientRequest/IncomingMessage completes once and a stalled socket times out once', async () => {
+    let requests = 0;
+    let stall = false;
+    const server = http.createServer((_request, response) => {
+        requests += 1;
+        if (stall) return;
+        response.writeHead(201);
+        response.end();
+    });
+    await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const port = server.address().port;
+        const subscription = {
+            endpoint: 'https://push.example.test/x',
+            keys: { auth: 'a', p256dh: 'p' },
+            approved_addresses: ['93.184.216.34'],
+        };
+        const webPush = {
+            generateRequestDetails: jest.fn(() => ({
+                endpoint: subscription.endpoint,
+                method: 'POST',
+                headers: {},
+                body: Buffer.alloc(0),
+            })),
+        };
+        const realRequest = (_url, options, callback) =>
+            http.request(
+                { ...options, agent: false, hostname: '127.0.0.1', port },
+                callback
+            );
+        const provider = createPushProvider({
+            nodeEnv: 'test',
+            webPush,
+            httpsRequest: realRequest,
+            requestTimeoutMs: 25,
+            validate: async () => ({ addresses: ['93.184.216.34'] }),
+        });
+        await expect(provider.send(subscription, {})).resolves.toEqual({
+            statusCode: 201,
+        });
+        expect(requests).toBe(1);
+        stall = true;
+        const stalled = provider.send(subscription, {});
+        await expect(stalled).rejects.toMatchObject({
+            message: 'PUSH_REQUEST_TIMEOUT',
+            ambiguous: true,
+        });
+        expect(requests).toBe(2);
+    } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});

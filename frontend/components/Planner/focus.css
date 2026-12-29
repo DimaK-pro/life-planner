@@ -1,0 +1,392 @@
+.blue .lp-task-views {
+    margin: 0 0 16px;
+}
+.blue .lp-task-views .lp-filters,
+.blue .lp-task-groups,
+.blue .lp-relation-bar,
+.blue .lp-history-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.blue .lp-task-views .lp-filters {
+    margin-bottom: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    overflow: visible;
+}
+.blue .lp-task-views .lp-filters button {
+    white-space: nowrap;
+    padding: 0 12px;
+}
+.blue .lp-task-groups button,
+.blue .lp-history-top button,
+.blue .lp-relation button,
+.blue .lp-add-slot,
+.blue .lp-relation summary {
+    min-height: 40px;
+    padding: 6px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border-radius: 10px;
+    font-weight: 550;
+    font-size: 14px;
+    color: var(--muted);
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+.blue .lp-task-groups button[aria-pressed='true'],
+.blue .lp-task-groups button:hover,
+.blue .lp-add-slot:hover,
+.blue .lp-relation button:hover,
+.blue .lp-history-top button:hover {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    color: var(--accent);
+}
+.blue .lp-task-groups button:last-child,
+.blue .lp-task-views select {
+    margin-inline-start: auto;
+}
+.blue .lp-task-views select,
+.blue .lp-relation select {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--accent);
+    font-size: 14px;
+    min-height: 38px;
+    border-radius: 10px;
+    padding: 5px 25px 5px 10px;
+    width: auto;
+    max-width: 100%;
+}
+.blue .lp-history h2 {
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 14px auto 14px 0;
+}
+.blue .lp-history-top {
+    font-size: 13px;
+    color: var(--muted);
+}
+.blue .lp-history-top button {
+    font-size: 22px;
+}
+.blue .lp-history-top button:disabled {
+    opacity: 0.45;
+}
+.blue .lp-relation,
+.blue .lp-related {
+    font-size: 14px;
+    border-bottom: 1px solid var(--line);
+    padding: 9px 0;
+    color: var(--text);
+    line-height: 1.45;
+}
+.blue .lp-related {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+.blue .lp-related small {
+    display: block;
+    color: var(--muted);
+}
+.blue .lp-relation label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 38px;
+    gap: 9px;
+    padding-left: 9px;
+}
+.blue .lp-relation input[type='checkbox'] {
+    accent-color: var(--accent);
+    border-radius: 5px;
+    height: 18px;
+    width: 18px;
+}
+.blue .lp-add-slot,
+.blue .lp-relation button[type='submit'] {
+    color: var(--accent);
+    flex: none;
+}
+.blue .lp-add-slot svg,
+.blue .lp-task-groups svg {
+    width: 18px;
+    height: 18px;
+}
+.blue .lp-task-line {
+    align-items: center;
+}
+.blue .lp-task-title {
+    order: 0;
+}
+.blue .lp-task-line .lp-task-more {
+    order: 2;
+}
+.blue .lp-task-line .lp-add-slot {
+    order: 1;
+}
+.blue .lp-task-line .lp-task-tick,
+.blue .lp-deadline .lp-task-tick,
+.blue .lp-task-line .lp-block-tick {
+    order: 3;
+}
+.blue .lp-task-title .lp-reason {
+    font-weight: 550;
+    color: var(--apricotInk);
+    background: var(--sunrise);
+    padding: 2px 6px;
+    border-radius: 6px;
+}
+.blue .lp-event,
+.blue .lp-live-wrap {
+    position: relative;
+}
+.blue .lp-event:has(> .lp-block-tick) .lp-event-line {
+    padding-right: 49px;
+}
+.blue .lp-live-wrap:has(> .lp-block-tick) .lp-live {
+    padding-right: 54px;
+}
+/* Small visible square, full-size button. Day slots can be shorter than 44px. */
+.blue .lp-task-tick,
+.blue .lp-block-tick {
+    display: grid;
+    place-items: center;
+    flex: none;
+    min-height: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    color: var(--color, var(--accent));
+    padding: 0;
+    background: transparent;
+}
+.blue .lp-block-tick {
+    z-index: 3;
+}
+.blue .lp-task-tick::before {
+    content: '';
+}
+.blue .lp-task-tick::before,
+.blue .lp-block-tick span {
+    grid-area: 1 / 1;
+    display: grid;
+    place-items: center;
+    height: min(22px, 92%);
+    aspect-ratio: 1;
+    border-radius: 27%;
+    box-shadow: inset 0 0 0 1px
+        color-mix(in srgb, currentColor 68%, transparent);
+}
+.blue .lp-task-tick svg,
+.blue .lp-block-tick span svg {
+    grid-area: 1 / 1;
+    width: 16px;
+    height: 16px;
+    stroke-width: 2.4;
+    color: var(--accent);
+}
+.blue .is-done .lp-task-tick::before,
+.blue .lp-block-tick[aria-pressed='true'] span {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.blue :is(.lp-task-tick, .lp-block-tick):enabled:is(:hover, :focus-visible) {
+    color: var(--accent);
+}
+.blue .lp-block-tick:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+.blue .lp-event > .lp-block-tick,
+.blue .lp-live-wrap > .lp-block-tick {
+    position: absolute;
+    right: 2px;
+    top: 15px;
+}
+.blue .lp-live-wrap > .lp-block-tick {
+    top: calc(50% - 22px);
+    color: var(--text);
+}
+.blue .lp-finished:not(.previous) .lp-event-line,
+.blue .lp-finished .lp-live {
+    opacity: 0.62;
+    filter: grayscale(0.85);
+}
+.blue .lp-finished .lp-event-title b {
+    text-decoration: line-through;
+}
+.blue .lp-calendar .lp-has-tick {
+    padding-inline-end: 48px;
+}
+.blue .lp-tick-error {
+    color: var(--text);
+    background: var(--bg);
+    padding: 6px;
+    font-size: 13px;
+    z-index: 5;
+}
+@media (max-width: 640px) {
+    .blue .lp-task-views .lp-filters button,
+    .blue .lp-task-groups button {
+        font-size: 12px;
+        padding: 0 6px;
+        min-height: 42px;
+    }
+    .blue .lp-task-views .lp-filters button {
+        flex: 1 0 auto;
+    }
+    .blue .lp-task-views select {
+        font-size: 16px;
+        margin-left: 0;
+    }
+    .blue .lp-task-views .lp-filters,
+    .blue .lp-task-groups {
+        gap: 1px;
+    }
+    .blue .lp-add-slot.compact span {
+        display: none;
+    }
+    .blue .lp-add-slot.compact {
+        width: 40px;
+        padding: 10px;
+    }
+    .blue .lp-task-line {
+        gap: 3px;
+    }
+    .blue .lp-task-title small {
+        overflow-wrap: anywhere;
+    }
+    .blue .lp-task-row .lp-task-line .lp-task-more {
+        width: 36px;
+    }
+    .blue .lp-history-top h2 {
+        width: 100%;
+        margin-bottom: 2px;
+    }
+    .blue .lp-event > .lp-block-tick {
+        top: 10px;
+    }
+    .blue .lp-live-wrap:has(> .lp-block-tick) .lp-live {
+        padding-right: 46px;
+    }
+    .blue .lp-bottom button {
+        min-width: 0;
+        font-size: clamp(10px, 2.9vw, 12px);
+        padding-inline: 1px;
+    }
+}
+
+.blue .lp-task-line .lp-task-title {
+    min-width: 0;
+}
+.blue .lp-task-line .lp-task-title small {
+    gap: 4px 6px;
+}
+.blue .lp-unmarked {
+    color: var(--muted);
+    margin: 8px 0;
+}
+.blue .lp-unmarked summary,
+.blue .lp-review-missed {
+    color: var(--accent);
+    font-weight: 550;
+    min-height: 42px;
+    padding: 9px 0;
+    cursor: pointer;
+}
+.blue .lp-review-missed {
+    flex: none;
+    font-size: 13px;
+}
+.blue .lp-history .lp-related > a {
+    margin-right: auto;
+    min-width: 0;
+}
+.blue .lp-task-title .lp-reason {
+    color: var(--apricotText);
+    background: var(--blush);
+}
+.blue .lp-history .lp-related {
+    gap: 5px;
+}
+@media (max-width: 480px) {
+    .blue .lp-task-views .lp-filters button,
+    .blue .lp-task-groups button {
+        padding-inline: 4px;
+    }
+    .blue .lp-task-groups button:last-child {
+        gap: 2px;
+    }
+    .blue .lp-task-groups button svg {
+        width: 13px;
+    }
+    .blue .lp-library .lp-task-line {
+        gap: 3px;
+    }
+    .blue .lp-task-line .lp-add-slot {
+        width: 36px;
+        padding: 8px;
+    }
+}
+
+.blue .lp-history .lp-related .lp-block-tick {
+    order: 2;
+}
+.blue .lp-day-block.lp-has-tick {
+    padding-inline-end: 48px;
+}
+.blue .lp-checkin {
+    color: var(--text);
+    font-size: 14px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 8px;
+}
+.blue .lp-checkin summary {
+    cursor: pointer;
+    padding: 10px 0;
+    color: var(--accent);
+    font-weight: 550;
+}
+.blue .lp-checkin p {
+    color: var(--muted);
+    line-height: 1.55;
+    margin: 4px 0;
+}
+.blue .lp-checkin .lp-related:last-child {
+    border-bottom: none;
+}
+.blue .lp-checkin .lp-task-groups button {
+    margin: 0;
+}
+.blue .lp-checkin a:not(.lp-add-slot) {
+    color: var(--accent);
+}
+.blue .lp-library .lp-project-label {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 14px 0 6px;
+}
+
+.blue
+    .lp-library
+    .lp-checkin[open][data-rest='true']
+    ~ :is(.lp-task-list, section:has(.lp-project-label), .lp-empty) {
+    display: none;
+}
+.blue .lp-checkin .lp-related a:not(.lp-add-slot) {
+    flex: 1;
+    min-width: 0;
+}
+.blue .lp-checkin .lp-related a.lp-add-slot {
+    min-width: 76px;
+}

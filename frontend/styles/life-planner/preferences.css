@@ -1,0 +1,1010 @@
+/* Settings, backup and accounts live inside the standard Life Planner shell. */
+.blue .lp-mcp-guide > section {
+    background: var(--lp-soft);
+    padding: var(--lp-inset);
+    border-radius: var(--lp-radius-card);
+    margin-top: 12px;
+}
+.blue .lp-mcp-guide > section h4 {
+    color: var(--accent);
+}
+.blue .lp-mcp-guide > section > a,
+.blue .lp-mcp-guide > section button {
+    background: var(--lp-add);
+    border-radius: var(--lp-radius-switch);
+    min-height: 36px;
+}
+.blue .lp-preferences {
+    width: 100%;
+    max-width: 1130px;
+    margin: 0 auto;
+    color: var(--text);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    padding: 12px 0 42px;
+}
+.blue .lp-secondary .lp-preferences {
+    padding-inline: clamp(2px, 2vw, 24px);
+}
+.blue .lp-pref-title,
+.blue .lp-pref-setup > h2 {
+    font: 680 clamp(28px, 3vw, 36px) / 1.13 var(--lp-font);
+    letter-spacing: -0.036em;
+    color: var(--text);
+    margin: 0;
+}
+.blue .lp-pref-title + p {
+    max-width: 66ch;
+    line-height: 1.55;
+}
+.blue
+    :is(.lp-preferences, .lp-pref-modal, .lp-pref-setup)
+    :is(input, textarea, select, fieldset) {
+    min-width: 0;
+    max-width: 100%;
+}
+.blue
+    :is(.lp-preferences, .lp-pref-modal, .lp-pref-setup)
+    :is(button, input, textarea, select, a):focus-visible,
+.blue .lp-profile-avatar label:focus-within {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.blue :is(.lp-preferences, .lp-pref-setup, .lp-pref-modal) button:disabled {
+    opacity: 0.52;
+    cursor: not-allowed;
+}
+.blue :is(.lp-preferences, .lp-pref-setup) .lp-pref-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 14px;
+    line-height: 1.3;
+    font-weight: 600;
+    min-height: 44px;
+    color: white;
+    background: var(--lp-add);
+    padding: 11px 18px;
+    border: 0;
+    border-radius: 12px;
+    box-shadow:
+        inset 0 0 0 1px #98ccf951,
+        0 3px 8px #1a467516;
+}
+.blue .lp-pref-primary > svg {
+    width: 18px;
+    height: 18px;
+    color: #ffbe9f;
+    flex: none;
+}
+.blue .lp-pref-primary:enabled:hover {
+    filter: brightness(1.09);
+}
+
+/* The same tab buttons become a disclosure on phones. */
+.lp-profile-grid {
+    display: grid;
+    grid-template-columns: clamp(216px, 21vw, 264px) minmax(0, 1fr);
+    gap: clamp(22px, 3.8vw, 56px);
+    margin-top: 28px;
+    align-items: start;
+}
+.lp-profile-sections {
+    min-width: 0;
+    position: sticky;
+    top: 15px;
+    max-height: calc(100dvh - var(--lp-header, 56px) - 48px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 4px;
+}
+.lp-profile-opener {
+    display: none;
+}
+.lp-profile-tabs {
+    display: grid;
+    gap: 3px;
+}
+.lp-profile-tabs > button,
+.lp-profile-opener {
+    align-items: center;
+    gap: 11px;
+    min-height: 41px;
+    padding: 8px 12px;
+    font-size: 14px;
+    line-height: 1.32;
+    font-weight: 490;
+    color: var(--muted);
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+.lp-profile-tabs > button {
+    display: flex;
+    width: 100%;
+}
+.lp-profile-tabs svg,
+.lp-profile-opener svg {
+    height: 19px;
+    width: 19px;
+    flex: none;
+}
+.lp-profile-content {
+    min-width: 0;
+    border-left: 1px solid var(--line);
+    padding-left: clamp(20px, 3vw, 42px);
+}
+.lp-profile-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+}
+.blue .lp-profile-form :is(h3.text-xl, h2.text-xl, .lp-pref-rhythm > h2) {
+    font-size: 21px;
+    line-height: 1.25;
+    color: var(--text);
+    letter-spacing: -0.023em;
+    font-weight: 630;
+    margin: 6px 0 19px;
+}
+.blue .lp-profile-form :is(h3.text-xl, h2.text-xl) > svg {
+    width: 22px;
+    height: 22px;
+    color: var(--accent);
+    flex: none;
+}
+.blue .lp-profile-form :is(h4, h5).uppercase {
+    letter-spacing: normal;
+    text-transform: none;
+    color: var(--muted);
+}
+.lp-profile-avatar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 3px 22px;
+    padding: 6px 0 23px;
+    margin-bottom: 22px;
+    border-bottom: 1px solid var(--line);
+}
+.lp-profile-avatar > div {
+    grid-row: 1/3;
+}
+.blue .lp-profile-avatar :is(img, .w-32) {
+    width: 86px;
+    height: 86px;
+    background: var(--mist);
+    border: 0;
+}
+.blue .lp-profile-avatar .w-32 svg {
+    height: 54px;
+    width: 54px;
+    color: var(--accent);
+}
+.blue .lp-profile-avatar label {
+    background: var(--lp-add);
+    padding: 7px;
+    border: 2px solid var(--bg);
+}
+.blue .lp-profile-avatar > button {
+    margin: 0;
+    justify-self: start;
+    color: var(--hot);
+    font-size: 13px;
+}
+.blue .lp-profile-avatar > p {
+    margin: 0;
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 14px;
+    color: var(--muted);
+    max-width: 38ch;
+}
+.lp-profile-avatar:not(:has(> button)) > p {
+    grid-row: 1/3;
+}
+.lp-profile-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+    gap: 22px;
+}
+.lp-profile-fields > div {
+    min-width: 0;
+}
+.lp-profile-submit {
+    display: flex;
+    justify-content: flex-end;
+    border-top: 1px solid var(--line);
+    padding-top: 18px;
+}
+.lp-pref-choices,
+.lp-pref-radio {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    border-radius: 13px;
+    padding: 4px;
+    background: var(--side);
+    width: fit-content;
+    max-width: 100%;
+}
+.lp-pref-choices > button,
+.lp-pref-radio label {
+    flex: 1 1 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 40px;
+    padding: 7px 16px;
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 510;
+    text-align: center;
+    line-height: 1.25;
+    cursor: pointer;
+    min-width: 0;
+    border-radius: var(--lp-radius-switch);
+}
+.lp-pref-choices > button > svg {
+    margin: 0;
+    width: 17px;
+    height: 17px;
+    flex: none;
+}
+.lp-pref-radio label:has(:checked),
+.lp-profile-opener {
+    background: var(--lp-switch-fill);
+    color: var(--lp-switch-ink);
+    font-weight: var(--lp-switch-weight);
+}
+.lp-pref-radio label {
+    position: relative;
+}
+.lp-pref-radio label:has(input:disabled) {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.lp-pref-radio label:has(input:focus-visible) {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+.lp-pref-radio label input[type='radio'] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+/* Normal hours and exceptions. Keep adjacent times together at every width. */
+.lp-pref-setup {
+    max-width: 880px;
+    width: 100%;
+    margin-inline: auto;
+    padding: 8px 0 32px;
+    color: var(--text);
+}
+.lp-pref-setup-body,
+.lp-pref-rhythm > fieldset {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+.lp-pref-setup-body {
+    margin-top: 24px;
+}
+.lp-pref-setup-body > *,
+.lp-pref-rhythm > fieldset > * {
+    grid-column: 1/-1;
+    min-width: 0;
+}
+.lp-pref-setup-body > label:nth-of-type(1),
+.lp-pref-rhythm > fieldset > label:has([type='date']) {
+    grid-column: auto;
+}
+.lp-pref-setup-body > label:nth-of-type(2) {
+    grid-column: 2;
+    grid-row: 1;
+}
+.lp-pref-rhythm > fieldset > label,
+.lp-pref-custom > label,
+.lp-pref-setup-body > label {
+    font-weight: 520;
+    font-size: 14px;
+    color: var(--text);
+}
+.lp-pref-rhythm > fieldset > label input,
+.lp-pref-setup-body > label :is(select, input, textarea) {
+    margin-top: 7px;
+}
+.lp-pref-rhythm > fieldset p strong {
+    margin-inline-start: 0.5em;
+}
+.blue
+    :is(.lp-pref-setup, .lp-pref-rhythm, .lp-pref-agreements)
+    :is(input:not([type='radio']), select, textarea) {
+    display: block;
+    width: 100%;
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--edge);
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+    min-height: 41px;
+    padding: 8px 11px;
+}
+.lp-pref-setup textarea,
+.lp-pref-agreements textarea {
+    min-height: 130px;
+    resize: vertical;
+}
+.lp-pref-setup legend:not(.sr-only),
+.lp-pref-intervals legend,
+.lp-pref-agreements > label {
+    font-size: 17px;
+    letter-spacing: -0.015em;
+    font-weight: 610;
+    color: var(--text);
+    margin: 0 0 12px;
+}
+.lp-pref-today {
+    width: 100%;
+    padding: 5px;
+}
+.lp-pref-radio {
+    width: 100%;
+}
+.lp-pref-availability {
+    border-block: 1px solid var(--line);
+    padding-bottom: 5px;
+}
+.lp-pref-availability legend {
+    padding-right: 14px;
+}
+.lp-pref-availability > section {
+    display: grid;
+    grid-template-columns: 125px minmax(0, 1fr) minmax(90px, 160px);
+    gap: 8px 12px;
+    align-items: center;
+    padding: 8px 0;
+}
+.lp-pref-availability > section + section {
+    border-top: 1px solid var(--line);
+}
+.lp-pref-availability > section h3 {
+    font-weight: 540;
+    color: var(--text);
+    align-self: center;
+    line-height: 1.4;
+}
+.lp-pref-availability > section > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 78px;
+    grid-column: 2;
+    gap: 8px;
+    align-items: center;
+    padding: 0;
+}
+.lp-pref-availability > section > button {
+    grid-column: 3;
+    grid-row: 1;
+}
+.lp-pref-intervals {
+    border-block: 1px solid var(--line);
+    padding-bottom: 14px;
+}
+.lp-pref-intervals legend {
+    padding-right: 12px;
+}
+.lp-pref-intervals > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+    padding: 12px 0;
+}
+.lp-pref-intervals > div + div {
+    border-top: 1px solid var(--line);
+}
+.lp-pref-intervals > div > select:last-of-type {
+    grid-column: 2;
+    grid-row: 1;
+}
+.lp-pref-intervals > div > button {
+    grid-column: 1/-1;
+    justify-self: end;
+}
+.lp-pref-custom > div {
+    align-items: center;
+    margin-bottom: 8px;
+}
+.lp-pref-custom > label {
+    margin-top: 12px;
+}
+.blue
+    :is(.lp-pref-rhythm, .lp-pref-availability, .lp-pref-custom)
+    button:not(.lp-pref-primary) {
+    font-size: 13px;
+    min-height: 39px;
+    background: var(--side);
+    color: var(--accent);
+    line-height: 1.22;
+    padding: 7px 10px;
+    border-radius: 10px;
+    overflow-wrap: anywhere;
+}
+.blue
+    :is(.lp-pref-intervals, .lp-pref-availability, .lp-pref-custom)
+    > :is(div, section > div)
+    > button:not(.lp-pref-primary),
+.blue .lp-pref-availability > section > div button {
+    color: var(--hot);
+    background: transparent;
+}
+.blue .lp-pref-rhythm > fieldset > button:not(.lp-pref-primary) {
+    justify-self: start;
+    color: var(--hot);
+    background: transparent;
+    min-height: 36px;
+    padding: 4px 0;
+}
+.lp-pref-rhythm .lp-pref-primary,
+.lp-pref-setup .lp-pref-primary {
+    justify-self: end;
+}
+.blue .lp-pref-rhythm button:hover:not(.lp-pref-primary):enabled,
+.blue .lp-pref-availability button:hover:enabled {
+    background: var(--hover);
+}
+
+/* Backups and users keep native tables. The narrow layout repeats each column label. */
+.lp-admin-head,
+.lp-admin-registration > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.lp-admin-head {
+    flex-wrap: wrap;
+}
+.lp-admin-registration,
+.lp-pref-caldav-card,
+.lp-pref-caldav-form {
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--bg);
+}
+.blue .lp-admin-registration h3 {
+    font-size: 16px;
+    font-weight: 580;
+    margin-bottom: 5px;
+    color: var(--text);
+}
+.blue .lp-admin-registration button[aria-checked='true'] {
+    background: var(--primary);
+}
+.blue .lp-admin-registration button > span {
+    background: white;
+}
+.lp-backup-panel .lp-pref-choices {
+    width: 100%;
+    max-width: 560px;
+}
+.lp-backup-content {
+    margin-top: 24px;
+}
+.lp-backup-content > div:first-child:has(> .lp-pref-primary) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 22px;
+}
+.lp-backup-content > div:first-child:has(> .lp-pref-primary) > * {
+    margin: 0;
+}
+.lp-backup-content
+    > div:first-child:has(> .lp-pref-primary)
+    > div:not(:first-child) {
+    grid-column: 1/-1;
+    border-top: 1px solid var(--line);
+    padding-top: 22px;
+}
+.blue .lp-backup-content h3 {
+    font-size: 19px;
+    font-weight: 610;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+.lp-pref-ledger {
+    min-width: 0;
+    container: ledger / inline-size;
+    width: 100%;
+    overflow-wrap: anywhere;
+}
+.blue .lp-pref-ledger table {
+    width: 100%;
+    font-size: 14px;
+    background: transparent;
+}
+.blue .lp-pref-ledger :is(tbody, thead, tr, td, th) {
+    border-color: var(--line);
+}
+.blue .lp-pref-ledger tbody {
+    background: transparent;
+}
+.blue .lp-pref-ledger :is(th, td) {
+    white-space: normal;
+    padding: 13px 10px;
+}
+.blue .lp-pref-ledger th {
+    color: var(--muted);
+    background: var(--side);
+    font-size: 13px;
+    font-weight: 540;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.blue .lp-pref-ledger td:first-child {
+    color: var(--text);
+    font-weight: 570;
+}
+.blue .lp-pref-ledger td:last-child button {
+    min-width: 36px;
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+}
+.blue .lp-pref-ledger td:last-child button:enabled:hover {
+    background: var(--hover);
+}
+@container ledger (max-width:780px) {
+    .lp-pref-ledger :is(table, tbody) {
+        display: block;
+        width: 100%;
+    }
+    .lp-pref-ledger thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .lp-pref-ledger tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 7px;
+        padding: 16px 0;
+    }
+    .blue .lp-pref-ledger tbody td[data-label] {
+        display: grid;
+        grid-template-columns: 31% minmax(0, 1fr);
+        gap: 10px;
+        align-items: center;
+        max-width: 100%;
+        padding: 0;
+        text-align: left;
+    }
+    .lp-pref-ledger td[data-label]:before {
+        content: attr(data-label);
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 470;
+    }
+    .lp-pref-ledger td:last-child > div {
+        justify-content: flex-start;
+        gap: 6px;
+    }
+    .lp-pref-ledger td > span,
+    .lp-pref-ledger td > button {
+        width: fit-content;
+    }
+}
+
+/* CalDAV setup, edit and conflict dialogs also mount through a portal. */
+.blue .lp-pref-modal {
+    padding: 14px;
+    background: rgb(8 19 34 / 0.46);
+    z-index: 65;
+}
+.blue .lp-pref-modal > div {
+    max-height: calc(100dvh - 28px);
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--bg);
+    color: var(--text);
+    box-shadow: 0 22px 65px #0e223b2e;
+    overflow-wrap: anywhere;
+}
+.lp-pref-progress {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+}
+.lp-pref-progress > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+}
+.blue .lp-pref-progress [aria-current='step'] > div {
+    background: var(--lp-switch-fill);
+    color: var(--lp-switch-ink);
+}
+.lp-pref-caldav-card > div > .flex-1 {
+    min-width: 0;
+}
+.lp-pref-caldav-card .flex-1 > .flex {
+    flex-wrap: wrap;
+}
+.lp-pref-caldav-form > div:last-child {
+    flex-wrap: wrap;
+}
+
+/* Switch to a local channel grid when the settings pane gets narrow. */
+.lp-notice-matrix {
+    width: 100%;
+    min-width: 0;
+    container: notices / inline-size;
+    overflow-wrap: normal;
+    word-break: normal;
+}
+.lp-notice-matrix table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+.lp-notice-matrix tr {
+    border-bottom: 1px solid var(--line);
+}
+.lp-notice-matrix th {
+    padding-block: 13px;
+    font-weight: 540;
+    text-align: left;
+}
+.lp-notice-matrix thead th {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.35;
+}
+.lp-notice-matrix thead th:not(:first-child) {
+    width: 15%;
+    text-align: center;
+}
+.lp-notice-matrix small {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 440;
+    line-height: 1.2;
+    color: var(--muted);
+}
+.lp-notice-type {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    padding-right: 8px;
+}
+.lp-notice-type svg {
+    flex: none;
+    color: var(--accent);
+}
+.lp-notice-type strong {
+    display: block;
+    font-size: 14px;
+    color: var(--text);
+    font-weight: 590;
+}
+.lp-notice-type p {
+    font-size: 13px;
+    font-weight: 410;
+    color: var(--muted);
+    margin-top: 3px;
+    line-height: 1.4;
+}
+.lp-notice-matrix td button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 44px;
+    border-radius: 10px;
+    color: var(--text);
+}
+.blue .lp-notice-matrix td button:disabled {
+    opacity: 1;
+    color: var(--muted);
+}
+.lp-notice-channel {
+    display: none;
+}
+.lp-notice-toggle {
+    flex: none;
+    width: 36px;
+    height: 21px;
+    padding: 3px;
+    background: var(--edge);
+    border-radius: 20px;
+}
+.lp-notice-toggle:after {
+    display: block;
+    content: '';
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: white;
+    transition: transform 150ms ease-out;
+}
+.lp-notice-matrix button[aria-checked='true'] .lp-notice-toggle {
+    background: var(--lp-add);
+}
+.lp-notice-matrix button[aria-checked='true'] .lp-notice-toggle:after {
+    transform: translateX(15px);
+}
+.lp-notice-matrix button:disabled .lp-notice-toggle {
+    opacity: 0.6;
+}
+@container notices (max-width: 660px) {
+    .lp-notice-matrix :is(table, tbody) {
+        display: block;
+    }
+    .lp-notice-matrix thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .lp-notice-matrix tbody tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 16px 0;
+    }
+    .lp-notice-matrix tbody tr:first-child {
+        padding-top: 0;
+    }
+    .lp-notice-matrix tbody th {
+        grid-column: 1 / -1;
+        padding: 0 0 6px;
+    }
+    .lp-notice-matrix tbody td {
+        padding: 0;
+        min-width: 0;
+    }
+    .lp-notice-type strong {
+        font-size: 15px;
+    }
+    .lp-notice-channel {
+        display: block;
+        text-align: left;
+        font-size: 13px;
+        font-weight: 500;
+        line-height: 1.25;
+    }
+    .lp-notice-matrix td button {
+        padding: 7px 10px;
+        gap: 6px;
+        justify-content: space-between;
+        background: var(--side);
+    }
+    .lp-notice-matrix td button[aria-checked='true'] {
+        background: var(--mist);
+        color: var(--accent);
+    }
+}
+@container notices (max-width: 310px) {
+    .lp-notice-matrix tbody tr {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+.lp-pref-empty {
+    display: grid;
+    justify-items: center;
+    padding: 32px 18px;
+    background: var(--side);
+    border-radius: 16px;
+    text-align: center;
+}
+.blue .lp-pref-empty > svg {
+    color: var(--accent);
+    width: 32px;
+    height: 32px;
+}
+.blue .lp-pref-conflicts > button[aria-pressed='true'] :is(p, span) {
+    color: var(--lp-switch-ink);
+}
+.lp-pref-shortcut,
+.lp-pref-shortcut .flex {
+    gap: 7px;
+    min-width: 0;
+    flex-wrap: wrap;
+}
+.lp-pref-shortcut > .flex-1 {
+    flex-basis: 130px;
+}
+.lp-pref-shortcut .flex > * {
+    margin-inline: 0;
+}
+.lp-pref-shortcut kbd {
+    overflow-wrap: anywhere;
+}
+@media (max-width: 1023px) {
+    .blue .lp-secondary .lp-preferences {
+        padding: 16px 16px 30px;
+    }
+}
+@media (max-width: 1100px) {
+    .lp-profile-grid {
+        grid-template-columns: minmax(0, 1fr);
+        margin-top: 18px;
+        gap: 17px;
+    }
+    .lp-profile-sections {
+        padding: 0;
+        position: static;
+        max-height: none;
+        overflow: visible;
+    }
+    .lp-profile-content {
+        border: 0;
+        padding: 0;
+    }
+    .lp-profile-opener {
+        display: flex;
+        justify-content: flex-start;
+        width: 100%;
+        min-height: 46px;
+        border-radius: 11px;
+    }
+    .lp-profile-opener svg:last-child {
+        margin-left: auto;
+        width: 17px;
+    }
+    .lp-profile-opener[aria-expanded='true'] svg:last-child {
+        transform: rotate(180deg);
+    }
+    .lp-profile-opener[aria-expanded='false'] + .lp-profile-tabs {
+        display: none;
+    }
+    .lp-profile-tabs {
+        margin-top: 6px;
+        grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+        padding: 5px;
+        background: var(--side);
+        border-radius: 14px;
+    }
+    .lp-profile-tabs > button {
+        min-height: 43px;
+    }
+}
+@media (max-width: 850px) {
+    .lp-pref-availability > section {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 5px;
+        padding: 10px 0;
+    }
+    .lp-pref-availability > section > button {
+        grid-column: 2;
+        max-width: 164px;
+    }
+    .lp-pref-availability > section > div {
+        grid-column: 1/-1;
+    }
+    .lp-backup-content > div:first-child:has(> .lp-pref-primary) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .lp-pref-caldav-card > div:first-child {
+        flex-direction: column;
+        gap: 14px;
+    }
+    .lp-pref-caldav-card > div:first-child > div:last-child {
+        margin-left: 0;
+    }
+}
+@media (max-width: 600px) {
+    .blue .lp-mcp-guide > section {
+        background: var(--lp-soft);
+        padding: var(--lp-inset);
+        border-radius: var(--lp-radius-card);
+        margin-top: 12px;
+    }
+    .blue .lp-mcp-guide > section h4 {
+        color: var(--accent);
+    }
+    .blue .lp-mcp-guide > section > a,
+    .blue .lp-mcp-guide > section button {
+        background: var(--lp-add);
+        border-radius: var(--lp-radius-switch);
+        min-height: 36px;
+    }
+    .blue .lp-preferences {
+        padding-top: 2px;
+    }
+    .blue .lp-pref-title,
+    .blue .lp-pref-setup > h2 {
+        font-size: 26px;
+    }
+    .lp-profile-fields {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .lp-profile-avatar {
+        gap: 4px 16px;
+    }
+    .lp-profile-submit > button,
+    .lp-pref-setup-body > .lp-pref-primary,
+    .lp-pref-rhythm .lp-pref-primary {
+        width: 100%;
+    }
+    .lp-pref-choices {
+        width: 100%;
+    }
+    .lp-pref-choices > button,
+    .lp-pref-radio label {
+        font-size: 13px;
+        padding: 7px 4px;
+        min-height: 42px;
+    }
+    .lp-pref-choices > button,
+    .lp-pref-choices > button > div {
+        flex-direction: column;
+        gap: 5px;
+    }
+    .lp-pref-choices > button > div > span {
+        margin: 0;
+    }
+    .lp-pref-setup-body,
+    .lp-pref-rhythm > fieldset {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+    }
+    .lp-pref-setup-body > label:nth-of-type(2) {
+        grid-column: 1;
+        grid-row: 2;
+    }
+    .lp-pref-today {
+        flex-direction: column;
+    }
+    .lp-pref-today > label {
+        justify-content: flex-start;
+        padding: 10px 12px;
+    }
+    .lp-pref-custom > div {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 76px;
+    }
+    .blue
+        :is(.lp-pref-setup, .lp-pref-rhythm, .lp-profile-form, .lp-pref-modal)
+        :is(input:not([type='radio'], [type='checkbox']), select, textarea) {
+        font-size: 16px;
+    }
+    .blue .lp-pref-availability > section > div input,
+    .blue .lp-pref-custom > div input {
+        padding: 7px 6px;
+    }
+    .blue .lp-pref-modal > div > .p-6,
+    .blue .lp-pref-modal > div.p-6,
+    .lp-pref-caldav-card,
+    .lp-pref-caldav-form,
+    .lp-admin-registration {
+        padding: 14px;
+    }
+    .lp-pref-modal .grid-cols-2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .lp-pref-modal .flex.justify-between {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .lp-pref-modal input {
+        min-width: 0;
+    }
+}

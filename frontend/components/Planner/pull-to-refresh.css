@@ -1,0 +1,31 @@
+.lp-viewport[data-pulling] {
+    translate: 0 var(--lp-pull);
+}
+.lp-refresh-status {
+    position: fixed;
+    top: calc(var(--lp-header) + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    pointer-events: none;
+    padding: 6px 14px;
+    border-radius: 24px;
+    background: var(--lp-sheet);
+    color: var(--text);
+    box-shadow: var(--lp-float);
+    font-size: 13px;
+    white-space: nowrap;
+}
+.lp-refresh-status:empty {
+    display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .lp-viewport:not([data-pulling]) {
+        transition: translate 180ms ease-out;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lp-viewport[data-pulling] {
+        translate: none;
+    }
+}

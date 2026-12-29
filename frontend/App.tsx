@@ -1,0 +1,464 @@
+import React, { useEffect, useState, Suspense, lazy } from 'react';
+import { Routes, Route, Navigate, Outlet, useParams } from 'react-router-dom';
+
+const NoteRedirect: React.FC = () => {
+    const { uidSlug } = useParams<{ uidSlug: string }>();
+    const uid = uidSlug?.split('-')[0] || '';
+    return <Navigate to={`/notes/${uid}`} replace />;
+};
+import { useTranslation } from 'react-i18next';
+import Login from './components/Login';
+import Register from './components/Register';
+import OIDCCallback from './components/Auth/OIDCCallback';
+import NotFound from './components/Shared/NotFound';
+import ProjectDetails from './components/Project/ProjectDetails';
+import Projects from './components/Projects';
+import AreaDetails from './components/Area/AreaDetails';
+import Areas from './components/Areas';
+import GoalDetails from './components/Goal/GoalDetails';
+import Goals from './components/Goals';
+import Views from './components/Views';
+import ViewDetail from './components/ViewDetail';
+import Notes from './components/Notes';
+import Calendar from './components/Calendar';
+import StrategyPage from './components/Strategy/StrategyPage';
+import TrashPage from './components/Trash/TrashPage';
+import ProfileSettings from './components/Profile/ProfileSettings';
+import About from './components/About';
+import BackupRestore from './components/Backup/BackupRestore';
+import Layout from './Layout';
+import { User } from './entities/User';
+import TasksToday from './components/Task/TasksToday';
+import TaskDetails from './components/Task/TaskDetails';
+import LoadingScreen from './components/Shared/LoadingScreen';
+import InboxItems from './components/Inbox/InboxItems';
+import EisenhowerMatrix from './components/Eisenhower/EisenhowerMatrix';
+import KanbanBoard from './components/Kanban/KanbanBoard';
+import ProductivityPage from './components/Insights/ProductivityPage';
+import ReportsPage from './components/Insights/ReportsPage';
+import DailyBriefPage from './components/Insights/DailyBriefPage';
+import PeopleList from './components/People/PeopleList';
+import PersonDetails from './components/People/PersonDetails';
+import DisabledNativeSubsystem from './components/Planner/DisabledNativeSubsystem';
+import { setCurrentUser as setUserInStorage } from './utils/userUtils';
+import { getApiPath, getLocalesPath } from './config/paths';
+import { useStore } from './store/useStore';
+import { invalidateProfileCache } from './utils/profileService';
+import { notifySwSession, notifySwClearCache } from './utils/swUtils';
+// Lazy load Tasks component to prevent issues with tags loading
+const Tasks = lazy(() => import('./components/Tasks'));
+
+const App: React.FC = () => {
+    const { i18n } = useTranslation();
+    const [currentUser, setCurrentUser] = useState<User | null>(null);
+    const [loading, setLoading] = useState(true);
+
+    if (!i18n.isInitialized) {
+        return <LoadingScreen />;
+    }
+
+    const fetchCurrentUser = async () => {
+        try {
+            const response = await fetch(getApiPath('current_user'), {
+                credentials: 'include',
+                headers: {
+                    Accept: 'application/json',
+                },
+            });
+
+            if (!response.ok) {
+                if (response.status === 401) {
+                    invalidateProfileCache();
+                    notifySwClearCache();
+                    setCurrentUser(null);
+                    return;
+                }
+                throw new Error(`Failed to fetch user: ${response.status}`);
+            }
+
+            const data = await response.json();
+            if (data.user) {
+                setCurrentUser(data.user);
+                setUserInStorage(data.user);
+                notifySwSession(data.user.id);
+                useStore
+                    .getState()
+                    .userSettingsStore.setEisenhowerEnabled(
+                        data.user.features?.eisenhower_enabled === true
+                    );
+                useStore
+                    .getState()
+                    .userSettingsStore.setKanbanEnabled(
+                        data.user.features?.kanban_enabled === true
+                    );
+                useStore
+                    .getState()
+                    .userSettingsStore.setHabitsEnabled(
+                        data.user.features?.habits_enabled !== false
+                    );
+                useStore
+                    .getState()
+                    .userSettingsStore.setCalendarEnabled(
+                        data.user.features?.calendar_enabled === true
+                    );
+                useStore
+                    .getState()
+                    .userSettingsStore.setAiAssistantEnabled(
+                        data.user.features?.ai_assistant_enabled === true
+                    );
+                useStore
+                    .getState()
+                    .userSettingsStore.setShowTaskContextMenu(
+                        data.user.ui_settings?.appearance
+                            ?.showTaskContextMenu === true
+                    );
+            } else {
+                setCurrentUser(null);
+                setUserInStorage(null);
+            }
+        } catch {
+            setCurrentUser(null);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        // Fetch user on mount
+        fetchCurrentUser();
+    }, []);
+
+    // Listen for login events to update user state
+    useEffect(() => {
+        const handleUserLoggedIn = (event: CustomEvent) => {
+            invalidateProfileCache();
+            const user = event.detail;
+            setCurrentUser(user);
+            setUserInStorage(user);
+        };
+
+        window.addEventListener(
+            'userLoggedIn',
+            handleUserLoggedIn as EventListener
+        );
+        return () =>
+            window.removeEventListener(
+                'userLoggedIn',
+                handleUserLoggedIn as EventListener
+            );
+    }, []);
+
+    useEffect(() => {
+        if (i18n.isInitialized) {
+            const loadedLanguage = i18n.language;
+            fetch(getLocalesPath(`${loadedLanguage}/translation.json`), {
+                cache: 'no-store',
+            })
+                .then((response) => {
+                    return response.json();
+                })
+                .then((data) => {
+                    i18n.addResourceBundle(
+                        loadedLanguage,
+                        'translation',
+                        data,
+                        true,
+                        true
+                    );
+                })
+                .catch((error) => {
+                    console.error(
+                        'Error manually fetching translation file:',
+                        error
+                    );
+                });
+        }
+    }, [i18n.isInitialized]);
+
+    const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+        const storedPreference = localStorage.getItem('isDarkMode');
+        return storedPreference !== null
+            ? storedPreference === 'true'
+            : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    });
+
+    const toggleDarkMode = () => {
+        const newValue = !isDarkMode;
+        setIsDarkMode(newValue);
+        localStorage.setItem('isDarkMode', JSON.stringify(newValue));
+    };
+
+    const setAppearance = (theme: 'light' | 'dark' | 'system') => {
+        if (theme === 'system') {
+            localStorage.removeItem('isDarkMode');
+            setIsDarkMode(
+                window.matchMedia('(prefers-color-scheme: dark)').matches
+            );
+        } else {
+            const isDark = theme === 'dark';
+            setIsDarkMode(isDark);
+            localStorage.setItem('isDarkMode', JSON.stringify(isDark));
+        }
+    };
+
+    useEffect(() => {
+        const updateTheme = () => {
+            document.documentElement.classList.toggle('dark', isDarkMode);
+            document.body.classList.add('blue');
+            document.body.classList.toggle('night', isDarkMode);
+        };
+        updateTheme();
+
+        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+        const mediaListener = (e: MediaQueryListEvent) => {
+            if (!localStorage.getItem('isDarkMode')) {
+                setIsDarkMode(e.matches);
+            }
+        };
+        mediaQuery.addEventListener('change', mediaListener);
+        return () => mediaQuery.removeEventListener('change', mediaListener);
+    }, [isDarkMode]);
+
+    const LoadingComponent = () => (
+        <div className="flex items-center justify-center h-screen bg-gray-100 dark:bg-gray-900">
+            <div className="text-xl font-semibold text-gray-700 dark:text-gray-200">
+                {i18n.t(
+                    'common.loading',
+                    'Loading application... Please wait.'
+                )}
+            </div>
+        </div>
+    );
+
+    if (loading) {
+        return <LoadingComponent />;
+    }
+
+    return (
+        <Suspense fallback={<LoadingComponent />}>
+            <Routes>
+                {currentUser ? (
+                    <>
+                        <Route
+                            element={
+                                <Layout
+                                    currentUser={currentUser}
+                                    setCurrentUser={setCurrentUser}
+                                    isDarkMode={isDarkMode}
+                                    toggleDarkMode={toggleDarkMode}
+                                >
+                                    <Outlet />
+                                </Layout>
+                            }
+                        >
+                            <Route
+                                index
+                                element={<Navigate to="/today" replace />}
+                            />
+                            <Route path="/today" element={<TasksToday />} />
+                            <Route
+                                path="/task/:uid"
+                                element={<TaskDetails />}
+                            />
+                            <Route
+                                path="/upcoming"
+                                element={
+                                    <Suspense
+                                        fallback={
+                                            <div className="p-4">
+                                                {i18n.t(
+                                                    'common.loading',
+                                                    'Loading...'
+                                                )}
+                                            </div>
+                                        }
+                                    >
+                                        <Tasks />
+                                    </Suspense>
+                                }
+                            />
+                            <Route
+                                path="/tasks"
+                                element={
+                                    <Suspense
+                                        fallback={
+                                            <div className="p-4">
+                                                {i18n.t(
+                                                    'common.loading',
+                                                    'Loading...'
+                                                )}
+                                            </div>
+                                        }
+                                    >
+                                        <Tasks />
+                                    </Suspense>
+                                }
+                            />
+                            <Route
+                                path="/eisenhower"
+                                element={
+                                    <Navigate to="/boards/eisenhower" replace />
+                                }
+                            />
+                            <Route
+                                path="/kanban"
+                                element={
+                                    <Navigate to="/boards/kanban" replace />
+                                }
+                            />
+                            <Route
+                                path="/boards/eisenhower"
+                                element={<EisenhowerMatrix />}
+                            />
+                            <Route
+                                path="/boards/kanban"
+                                element={<KanbanBoard />}
+                            />
+                            <Route
+                                path="/insights/daily-brief"
+                                element={<DailyBriefPage />}
+                            />
+                            <Route
+                                path="/insights/productivity"
+                                element={<ProductivityPage />}
+                            />
+                            <Route
+                                path="/insights/reports"
+                                element={<ReportsPage />}
+                            />
+                            <Route path="/inbox" element={<InboxItems />} />
+                            <Route
+                                path="/habits"
+                                element={
+                                    <DisabledNativeSubsystem kind="Habits" />
+                                }
+                            />
+                            <Route
+                                path="/habit/:uid"
+                                element={
+                                    <DisabledNativeSubsystem kind="Habits" />
+                                }
+                            />
+                            <Route
+                                path="/templates"
+                                element={
+                                    <DisabledNativeSubsystem kind="Templates" />
+                                }
+                            />
+                            <Route path="/projects" element={<Projects />} />
+                            <Route
+                                path="/project/:uidSlug"
+                                element={<ProjectDetails />}
+                            />
+                            <Route path="/areas" element={<Areas />} />
+                            <Route
+                                path="/area/:uidSlug"
+                                element={<AreaDetails />}
+                            />
+                            <Route
+                                path="/tags"
+                                element={
+                                    <DisabledNativeSubsystem kind="Tags" />
+                                }
+                            />
+                            <Route
+                                path="/tag/:uidSlug"
+                                element={
+                                    <DisabledNativeSubsystem kind="Tags" />
+                                }
+                            />
+                            <Route path="/goals" element={<Goals />} />
+                            <Route
+                                path="/goal/:uidSlug"
+                                element={<GoalDetails />}
+                            />
+                            <Route path="/views" element={<Views />} />
+                            <Route
+                                path="/views/:uid"
+                                element={<ViewDetail />}
+                            />
+                            <Route path="/notes" element={<Notes />} />
+                            <Route path="/notes/:uid" element={<Notes />} />
+                            <Route
+                                path="/note/:uidSlug"
+                                element={<NoteRedirect />}
+                            />
+                            <Route path="/calendar" element={<Calendar />} />
+                            <Route
+                                path="/strategy"
+                                element={<StrategyPage />}
+                            />
+                            <Route path="/trash" element={<TrashPage />} />
+                            <Route
+                                path="/profile"
+                                element={
+                                    <ProfileSettings
+                                        currentUser={currentUser}
+                                        isDarkMode={isDarkMode}
+                                        toggleDarkMode={toggleDarkMode}
+                                        setAppearance={setAppearance}
+                                    />
+                                }
+                            />
+                            <Route
+                                path="/about"
+                                element={<About isDarkMode={isDarkMode} />}
+                            />
+                            <Route path="/backup" element={<BackupRestore />} />
+                            <Route path="/people" element={<PeopleList />} />
+                            <Route
+                                path="/person/:uid"
+                                element={<PersonDetails />}
+                            />
+                            <Route
+                                path="/admin/users"
+                                element={
+                                    currentUser?.is_admin === true ? (
+                                        <React.Suspense
+                                            fallback={
+                                                <div className="p-4">
+                                                    Loading...
+                                                </div>
+                                            }
+                                        >
+                                            {React.createElement(
+                                                React.lazy(
+                                                    () =>
+                                                        import(
+                                                            './components/Admin/AdminUsersPage'
+                                                        )
+                                                )
+                                            )}
+                                        </React.Suspense>
+                                    ) : (
+                                        <Navigate to="/today" replace />
+                                    )
+                                }
+                            />
+                            <Route path="*" element={<NotFound />} />
+                        </Route>
+                    </>
+                ) : (
+                    <>
+                        <Route path="/login" element={<Login />} />
+                        <Route path="/register" element={<Register />} />
+                        <Route
+                            path="/auth/callback/:provider"
+                            element={<OIDCCallback />}
+                        />
+                        <Route
+                            path="/"
+                            element={<Navigate to="/login" replace />}
+                        />
+                        <Route
+                            path="*"
+                            element={<Navigate to="/login" replace />}
+                        />
+                    </>
+                )}
+            </Routes>
+        </Suspense>
+    );
+};
+
+export default App;

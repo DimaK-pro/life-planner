@@ -1,0 +1,105 @@
+.lp-reminder-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 10px;
+    align-items: end;
+    grid-column: 1 / -1;
+    margin: 0;
+    min-width: 0;
+    color: var(--text, inherit);
+}
+.lp-reminder-fields label {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted, inherit);
+}
+.lp-reminder-fields label:only-of-type {
+    grid-column: 1 / -1;
+}
+.lp-reminder-fields select,
+.lp-reminder-fields input[type='number'] {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    background-color: var(--bg, transparent);
+    color: var(--text, inherit);
+    border: 1px solid var(--line, #9ca3af70);
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 450;
+}
+.lp-reminder-fields select {
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 22px 22px;
+    padding-right: 36px;
+    text-overflow: ellipsis;
+}
+.lp-reminder-fields small {
+    grid-column: 1 / -1;
+    width: 100%;
+    color: var(--muted, inherit);
+    font-size: 13px;
+}
+.lp-deadlines {
+    margin: 18px 0;
+    padding: 16px 18px 6px;
+    border: 1px solid var(--line, #9ca3af60);
+    border-radius: 16px;
+}
+.lp-deadlines h2 {
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.3px;
+    margin-bottom: 4px;
+}
+.lp-deadline {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 0;
+}
+.lp-deadline + .lp-deadline {
+    border-top: 1px solid var(--line, #9ca3af60);
+}
+.lp-deadline a {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.lp-deadline b {
+    display: block;
+    font-size: 15px;
+    font-weight: 560;
+}
+.lp-deadline small {
+    display: block;
+    margin-top: 3px;
+    color: var(--muted, inherit);
+}
+.lp-deadline .late {
+    color: var(--danger, #c14430);
+}
+.lp-deadline .lp-task-tick {
+    --color: var(--accent, #2563eb);
+    --tile: var(--select, #3b82f619);
+}
+.lp-deadline button:disabled {
+    opacity: 0.55;
+}
+@media (max-width: 520px) {
+    .lp-deadlines {
+        padding: 13px 12px 4px;
+    }
+    .lp-deadline {
+        gap: 8px;
+    }
+    .lp-reminder-fields select,
+    .lp-reminder-fields input[type='number'] {
+        font-size: 16px;
+    }
+}

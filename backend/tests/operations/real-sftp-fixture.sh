@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"; REPO_ROOT="$(CDPATH= cd -- "$SCRIPT_DIR/../../.." && pwd -P)"; DOCKER_BIN=/usr/local/bin/docker
+test -x "$DOCKER_BIN"; ROOT="$(mktemp -d)"; REMOTE="$(mktemp -d)"; CONTAINER="lp-recovery-sftp-${RANDOM}-$$"; cleanup(){ local status=$?; "$DOCKER_BIN" rm --force "$CONTAINER" >/dev/null 2>&1 || true; rm -rf -- "$ROOT" "$REMOTE"; return "$status"; }; trap cleanup EXIT INT TERM
+mkdir -m 0700 "$ROOT/secrets" "$ROOT/source" "$ROOT/source/backup-pair" "$ROOT/source/runtime" "$ROOT/fetched"; rmdir "$ROOT/fetched"; printf '%s\n' life-planner-operations-root-v1 >"$ROOT/.life-planner-operations-root"
+printf '%s\n' life-planner-backup-root-v3 >"$ROOT/source/.life-planner-backup-root"; chmod 0600 "$ROOT/source/.life-planner-backup-root"
+ssh-keygen -q -t ed25519 -N '' -f "$ROOT/secrets/identity"; ssh-keygen -q -t ed25519 -N '' -f "$ROOT/secrets/ssh_host_ed25519_key"
+cp "$ROOT/secrets/identity.pub" "$ROOT/secrets/authorized_keys"; chmod 0600 "$ROOT/secrets/identity" "$ROOT/secrets/ssh_host_ed25519_key" "$ROOT/secrets/authorized_keys"
+printf '%s\n' database >"$ROOT/source/backup-pair/database.sqlite3"; mkdir "$ROOT/source/backup-pair/uploads"; printf '%s\n' upload >"$ROOT/source/backup-pair/uploads/a"; printf '%s\n' manifest >"$ROOT/source/backup-pair/manifest.json"; printf '%s\n' complete >"$ROOT/source/backup-pair/COMPLETE"; printf '%s\n' sums >"$ROOT/source/backup-pair/SHA256SUMS"; printf '%s\n' image >"$ROOT/source/runtime/life-planner.tar"; printf '%s\n' hermes >"$ROOT/source/runtime/hermes-life-planner.tar"
+"$REPO_ROOT/scripts/run-node22.sh" ops-exec "$ROOT" node -e 'const crypto=require("node:crypto"),fs=require("node:fs"),path=require("node:path"),root=process.argv[1],sha=file=>crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex"),commit="1".repeat(40),manifest={schema:"life-planner-local-release-v2",app:{commit,local_image_id:`sha256:${"2".repeat(64)}`}};fs.writeFileSync(path.join(root,"runtime/release-manifest.json"),JSON.stringify(manifest)+"\n");fs.writeFileSync(path.join(root,"secret-escrow.json"),"escrow\n");fs.writeFileSync(path.join(root,"recovery-set.json"),JSON.stringify({schema:"life-planner-recovery-set-v1",backup_manifest_sha256:sha(path.join(root,"backup-pair/manifest.json")),tree_digest:"3".repeat(64),app_commit:commit,schema_version:"20260901000004",escrow_sha256:sha(path.join(root,"secret-escrow.json")),roles:["session_secret","caldav_effective_key","vapid_private","vapid_public","vapid_subject","subscription_key"]})+"\n");' /operations/source
+NODE_BASE='node:22.23.2-bookworm@sha256:8a34c4ab3ea2c5cd194f07e317b2a8f09461d3c8b05c4e34c8ccd56d56024c4d'
+"$DOCKER_BIN" image inspect "$NODE_BASE" >/dev/null
+"$DOCKER_BIN" build --pull=false --file "$REPO_ROOT/deploy/node22-operations.Dockerfile" --tag life-planner-node22-operations:local "$REPO_ROOT"
+mkdir -m 0700 "$ROOT/sftp-image"; cp "$REPO_ROOT/deploy/recovery-sftp-fixture.Dockerfile" "$ROOT/sftp-image/Dockerfile"; cp "$SCRIPT_DIR/sshd-entrypoint.sh" "$ROOT/sftp-image/sshd-entrypoint.sh"
+"$DOCKER_BIN" build --pull=false --file "$ROOT/sftp-image/Dockerfile" --tag life-planner-recovery-sftp-fixture:local "$ROOT/sftp-image"
+mkdir -m 0700 "$REMOTE/sets" "$REMOTE/sets/.incoming"
+"$DOCKER_BIN" run --pull=never --detach --name "$CONTAINER" --publish 127.0.0.1::22 --mount "type=bind,src=$ROOT/secrets,dst=/fixture,readonly" --mount "type=bind,src=$REMOTE/sets,dst=/sets" life-planner-recovery-sftp-fixture:local >/dev/null
+for attempt in $(seq 1 60); do "$DOCKER_BIN" logs "$CONTAINER" 2>&1 | grep -q 'Server listening' && break; [ "$attempt" -lt 60 ] || exit 1; sleep 0.25; done
+SFTP_PORT="$("$DOCKER_BIN" port "$CONTAINER" 22/tcp | sed -n 's/^127\.0\.0\.1:\([0-9][0-9]*\)$/\1/p')"; [[ "$SFTP_PORT" =~ ^[0-9]+$ ]]
+CONNECT_ADDRESS="$("$REPO_ROOT/scripts/run-node22.sh" ops-exec "$ROOT" getent ahostsv4 host.docker.internal | awk 'NR==1{print $1}')"; [[ "$CONNECT_ADDRESS" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
+printf '%s\n' "$CONNECT_ADDRESS" >"$ROOT/secrets/expected-addresses"
+printf '%s\n' '192.0.2.10' >"$ROOT/secrets/host-addresses"
+printf 'recovery-fixture.invalid %s\n' "$(cut -d' ' -f1-2 "$ROOT/secrets/ssh_host_ed25519_key.pub")" >"$ROOT/secrets/known-hosts"; chmod 0600 "$ROOT/secrets/known-hosts"
+COMMON=(--host recovery-fixture.invalid --port "$SFTP_PORT" --user recovery --remote-root /sets --set-id real-client --known-hosts /operations/secrets/known-hosts --identity-file /operations/secrets/identity --expected-addresses-file /operations/secrets/expected-addresses --host-addresses-file /operations/secrets/host-addresses)
+"$REPO_ROOT/scripts/run-node22.sh" ops-exec "$ROOT" env NODE_ENV=test LIFE_PLANNER_ALLOW_TEST_OFFHOST=1 LIFE_PLANNER_TEST_OFFHOST_ADDRESSES="$CONNECT_ADDRESS" scripts/life-planner/offhost-sftp.sh publish --pair /operations/source/backup-pair --runtime /operations/source/runtime --escrow /operations/source/secret-escrow.json --receipt /operations/source/recovery-set.json "${COMMON[@]}"
+"$REPO_ROOT/scripts/run-node22.sh" ops-exec "$ROOT" env NODE_ENV=test LIFE_PLANNER_ALLOW_TEST_OFFHOST=1 LIFE_PLANNER_TEST_OFFHOST_ADDRESSES="$CONNECT_ADDRESS" scripts/life-planner/offhost-sftp.sh fetch --destination /operations/fetched "${COMMON[@]}"
+diff -r "$ROOT/source/backup-pair" "$ROOT/fetched/backup-pair"; diff -r "$ROOT/source/runtime" "$ROOT/fetched/runtime"; cmp "$ROOT/source/secret-escrow.json" "$ROOT/fetched/secret-escrow.json"; cmp "$ROOT/source/recovery-set.json" "$ROOT/fetched/recovery-set.json"; test -d "$REMOTE/sets/real-client"; test ! -e "$REMOTE/sets/.incoming/real-client"
+trap - EXIT INT TERM; cleanup

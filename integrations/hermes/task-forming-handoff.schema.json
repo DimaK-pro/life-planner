@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["Goal", "Project", "Task", "Area", "Tags", "links", "dates", "estimate", "recurrence", "unresolved_assumptions"],
+  "properties": {
+    "decision_id": { "type":"string", "format":"uuid" },
+    "decision_version": { "type":"integer", "minimum":1 },
+    "kind": { "enum":["direction","idea","personal_time","payment"] },
+    "idea": { "type":"string", "minLength":1, "maxLength":4000 },
+    "block_kind": { "enum":["task","fixed_event","rest"] },
+    "lock_policy": { "enum":["flexible","protected"] },
+    "rhythm": { "type":"string", "minLength":1 },
+    "Goal": { "type": ["object", "null"], "properties": { "uid": {"type":["string","null"],"minLength":1,"maxLength":255}, "name":{"type":"string","minLength":1}, "why":{"type":["string","null"]}, "horizon":{"enum":["season","year",null]}, "target_date":{"type":["string","null"],"format":"date"}, "success_criteria":{"type":"array","items":{"type":"string","minLength":1}} }, "required":["uid","name","success_criteria"], "additionalProperties":false },
+    "Project": { "type": ["object", "null"], "properties": { "uid":{"type":["string","null"],"minLength":1,"maxLength":255}, "name":{"type":"string","minLength":1}, "goal_uid":{"type":["string","null"],"minLength":1,"maxLength":255} }, "required":["uid","name","goal_uid"], "additionalProperties":false },
+    "Task": { "type":["object","null"], "properties": { "uid":{"type":["string","null"],"minLength":1,"maxLength":255}, "name":{"type":"string","minLength":1}, "description":{"type":"string"}, "project_uid":{"type":["string","null"],"minLength":1,"maxLength":255}, "parent_task_uid":{"type":["string","null"],"minLength":1,"maxLength":255} }, "required":["uid","name","description","project_uid","parent_task_uid"], "additionalProperties":false },
+    "Area": { "type":["object","null"], "properties": { "uid":{"type":["string","null"],"minLength":1,"maxLength":255}, "name":{"type":"string","minLength":1} }, "required":["uid","name"], "additionalProperties":false },
+    "Tags": { "type":"array", "items":{"type":"object","properties":{"uid":{"type":["string","null"],"minLength":1,"maxLength":255},"name":{"type":"string","minLength":1}},"required":["uid","name"],"additionalProperties":false}, "uniqueItems":true },
+    "links": { "type":"array", "items":{"type":"object","properties":{"kind":{"enum":["blocks","blocked_by","relates_to"]},"task_uid":{"type":"string","minLength":1,"maxLength":255}},"required":["kind","task_uid"],"additionalProperties":false} },
+    "dates": { "type":"object", "properties":{"due_date":{"type":["string","null"],"format":"date"},"scheduled_local_start":{"type":["string","null"],"format":"date-time"},"scheduled_local_end":{"type":["string","null"],"format":"date-time"}},"required":["due_date","scheduled_local_start","scheduled_local_end"],"additionalProperties":false },
+    "estimate": { "type":"object", "properties":{"minutes":{"type":["integer","null"],"minimum":1,"maximum":1440},"confidence":{"enum":["low","medium","high",null]}},"required":["minutes","confidence"],"additionalProperties":false },
+    "recurrence": { "oneOf":[{"type":"null"},{"type":"object","additionalProperties":false,"required":["type","interval","end_date"],"properties":{"type":{"const":"daily"},"interval":{"type":"integer","minimum":1,"maximum":99},"end_date":{"type":["string","null"],"format":"date"}}},{"type":"object","additionalProperties":false,"required":["type","interval","end_date","recurrence_weekdays"],"properties":{"type":{"const":"weekly"},"interval":{"type":"integer","minimum":1,"maximum":52},"end_date":{"type":["string","null"],"format":"date"},"recurrence_weekdays":{"type":"array","minItems":1,"maxItems":7,"uniqueItems":true,"items":{"type":"integer","minimum":0,"maximum":6}}}},{"type":"object","additionalProperties":false,"required":["type","interval","end_date","recurrence_month_day"],"properties":{"type":{"const":"monthly"},"interval":{"type":"integer","minimum":1,"maximum":24},"end_date":{"type":["string","null"],"format":"date"},"recurrence_month_day":{"type":"integer","minimum":1,"maximum":31}}},{"type":"object","additionalProperties":false,"required":["type","interval","end_date","recurrence_weekday","recurrence_week_of_month"],"properties":{"type":{"const":"monthly_weekday"},"interval":{"type":"integer","minimum":1,"maximum":24},"end_date":{"type":["string","null"],"format":"date"},"recurrence_weekday":{"type":"integer","minimum":0,"maximum":6},"recurrence_week_of_month":{"enum":[1,2,3,4,5,-1]}}},{"type":"object","additionalProperties":false,"required":["type","interval","end_date"],"properties":{"type":{"const":"monthly_last_day"},"interval":{"type":"integer","minimum":1,"maximum":24},"end_date":{"type":["string","null"],"format":"date"}}}] },
+    "unresolved_assumptions": { "type": "array", "maxItems": 20, "items": { "type": "string", "minLength": 1 } },
+    "constraints": { "type":"array", "items":{"type":"string","minLength":1} }
+  }
+}

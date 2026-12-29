@@ -1,0 +1,187 @@
+.lp-create-draft {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 14px;
+    border: 1px solid var(--line, #d6dee6);
+    border-radius: 16px;
+    background: var(--side, transparent);
+    color: var(--text, inherit);
+}
+.lp-create-title,
+.lp-create-options {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+.lp-create-title > input,
+.lp-create-options > fieldset {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0;
+}
+.lp-create-draft .lp-primary {
+    flex-shrink: 0;
+    min-height: 42px;
+}
+.lp-create-draft .lp-primary:disabled {
+    opacity: 0.48;
+}
+.lp-create-dates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+    gap: 10px;
+    min-width: 0;
+}
+.lp-create-dates label {
+    display: grid;
+    gap: 5px;
+    min-width: 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted, inherit);
+}
+.lp-create-draft .lp-create-title input,
+.lp-create-draft .lp-create-dates :is(input, select) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    color: var(--text, inherit);
+    background-color: var(--bg, transparent);
+    border: 1px solid var(--line, #d6dee6);
+    border-radius: 10px;
+    padding: 8px 11px;
+    font-size: 15px;
+    font-weight: 450;
+}
+.lp-create-draft .lp-create-title input {
+    font-size: 16px;
+    font-weight: 550;
+}
+.lp-create-draft .lp-create-dates select,
+.lp-create-draft .lp-create-links select {
+    padding-right: 36px;
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    background-size: 22px 22px;
+    text-overflow: ellipsis;
+}
+.lp-create-draft .lp-reminder-fields :is(label, select) {
+    min-width: 0;
+    max-width: 100%;
+}
+@media (max-width: 600px) {
+    .lp-create-options {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .lp-create-draft .lp-create-dates :is(input, select),
+    .lp-create-draft
+        .lp-reminder-fields
+        :is(input, select) {
+        min-height: 44px;
+        font-size: 16px;
+    }
+}
+
+.lp-quick-create {
+    margin: auto;
+    max-height: calc(100dvh - 32px);
+    width: min(585px, calc(100vw - 24px));
+    padding: clamp(14px, 3vw, 22px);
+    border-radius: 22px;
+    background: var(--bg, white);
+    color: var(--text, #222b38);
+    box-shadow: 0 18px 90px #070d192e;
+    overscroll-behavior: contain;
+}
+.lp-quick-create::backdrop {
+    background: #080e1a60;
+    backdrop-filter: blur(4px);
+}
+.lp-quick-create header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+.lp-quick-create h2 {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.6px;
+}
+.lp-quick-create header button {
+    padding: 9px;
+}
+.lp-quick-create .lp-create-draft {
+    border: 0;
+    background: none;
+    padding: 0;
+    gap: 16px;
+}
+.lp-create-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-width: 0;
+    align-items: end;
+}
+.lp-create-links label,
+.lp-create-links small,
+.lp-create-feedback {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+    font-size: 13px;
+    color: var(--muted);
+}
+.lp-create-links small {
+    align-self: center;
+}
+.lp-create-links label:first-child,
+.lp-create-links label:last-child:nth-child(2),
+.lp-create-links small {
+    grid-column: 1/-1;
+}
+.lp-create-links :is(select, input) {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line, #d6dee6);
+    background-color: var(--bg, transparent);
+    color: var(--text, inherit);
+    font-size: 16px;
+    text-overflow: ellipsis;
+}
+.lp-quick-create .lp-create-options {
+    flex-direction: column;
+    align-items: stretch;
+}
+.lp-quick-create .lp-create-dates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.lp-quick-create .lp-create-options .lp-primary {
+    width: 100%;
+    justify-content: center;
+    background: var(--primary, #24628e);
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: 12px;
+    padding: 12px 15px;
+}
+@media (min-width: 570px) {
+    .lp-quick-create .lp-create-dates:has(label:nth-child(3)) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 440px) {
+    .lp-quick-create .lp-create-dates,
+    .lp-create-links {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

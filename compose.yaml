@@ -1,0 +1,42 @@
+# Run through scripts/quickstart.py. One project per installation.
+services:
+  life-planner:
+    image: ${LP_IMAGE_ID:?Run scripts/quickstart.py first}
+    pull_policy: never
+    user: "${LP_USER:?}"
+    entrypoint: ["dumb-init", "--"]
+    command: ["node", "/app/backend/cmd/start-from-runtime-generation.js"]
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3002"
+      LIFE_PLANNER_ENABLED: "true"
+      LIFE_PLANNER_OPERATIONS_ROOT: /app/operations
+      LIFE_PLANNER_WRITER_LEASE_PATH: /app/operations/life-planner-writer.lease
+      LIFE_PLANNER_RECOVERY_MODE: normal
+      LIFE_PLANNER_RUNNING_IMAGE_ID: ${LP_IMAGE_ID:?}
+      LIFE_PLANNER_OWNER_EMAIL_FILE: /app/operations/secrets/owner.email
+      LIFE_PLANNER_OWNER_PASSWORD_FILE: /app/operations/secrets/owner.password
+      TUDUDI_ALLOWED_ORIGINS: http://127.0.0.1:${LP_PORT:?}
+      FRONTEND_URL: http://127.0.0.1:${LP_PORT:?}
+      BACKEND_URL: http://127.0.0.1:${LP_PORT:?}
+      TUDUDI_TRUST_PROXY: "false"
+      COOKIE_SECURE: "false"
+      DISABLE_HSTS: "true"
+      DISABLE_TELEGRAM: "true"
+      DISABLE_SCHEDULER: "true"
+      # No external push service in the local quick start.
+      WEB_PUSH_ALLOWED_HOSTS: push.invalid
+    volumes:
+      - type: bind
+        source: ${LP_DATA:?}
+        target: /app/operations
+        bind:
+          create_host_path: false
+    ports:
+      - "127.0.0.1:${LP_PORT:?}:3002"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3002/api/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 45

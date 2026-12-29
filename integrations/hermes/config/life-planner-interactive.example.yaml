@@ -1,0 +1,17 @@
+version: 1
+timezone: ${LIFE_PLANNER_OWNER_TIMEZONE}
+platform_toolsets:
+  cli: [life_planner_interactive]
+agent:
+  disabled_toolsets: [kanban]
+mcp_servers:
+  life_planner_read:
+    enabled: true
+    url: ${LIFE_PLANNER_MCP_URL}
+    headers: { Authorization: "Bearer ${LIFE_PLANNER_MCP_TOKEN}" }
+    tools: { include: [get_planner_context], resources: false, prompts: false }
+  life_planner_interactive:
+    enabled: true
+    url: ${LIFE_PLANNER_MCP_URL}
+    headers: { Authorization: "Bearer ${LIFE_PLANNER_MCP_TOKEN}" }
+    tools: { include: [get_planner_context, preview_planner_changes, apply_planner_changes], resources: false, prompts: false }

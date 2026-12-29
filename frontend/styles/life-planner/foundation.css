@@ -1,0 +1,257 @@
+/* Components shared by pages, dialogs and portal content. */
+.blue {
+    --lp-sheet: var(--bg);
+    --lp-soft: color-mix(in srgb, var(--side) 74%, var(--bg));
+    --lp-float: 0 12px 40px rgb(7 20 38 / 0.13), 0 2px 6px rgb(10 20 30 / 0.04);
+    --lp-overlay: rgb(8 14 26 / 0.42);
+    --lp-gutter: clamp(16px, 2.7vw, 36px);
+    --lp-heading: clamp(27px, 2.65vw, 38px);
+    accent-color: var(--accent);
+}
+.blue.night {
+    --lp-sheet: #1c2028;
+    --lp-overlay: rgb(5 8 14 / 0.64);
+}
+body.blue :is(button, input, textarea, select) {
+    font-family: inherit;
+}
+body.blue :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+.blue :where(button, input, select, textarea, a) {
+    -webkit-tap-highlight-color: transparent;
+}
+.blue :where(button:not(:disabled), label:has(input[type='checkbox']), select) {
+    cursor: pointer;
+}
+.blue :where(button:disabled) {
+    cursor: default;
+}
+.blue input::placeholder,
+.blue textarea::placeholder {
+    color: var(--muted);
+}
+.blue
+    :where(
+        input:not(
+            [type='checkbox'],
+            [type='radio'],
+            [type='range'],
+            [type='color'],
+            [type='file'],
+            [type='hidden']
+        ),
+        textarea
+    ):is(.border, .border-2),
+.blue select {
+    background-color: var(--bg);
+    color: var(--text);
+    border-color: var(--edge);
+    border-radius: 10px;
+    font-size: 14px;
+    min-height: 39px;
+}
+.blue :where(input, textarea, select):focus {
+    border-color: var(--accent);
+}
+.blue .lp-secondary {
+    min-width: 0;
+    color: var(--text);
+}
+@media (max-width: 1023px) {
+    .blue .lp-secondary .lp-collection,
+    .blue .lp-secondary .lp-detail,
+    .blue .lp-secondary[data-section='about'] > section {
+        padding: 16px;
+    }
+}
+.blue .lp-backup-content .mt-8 > .flex > button {
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+.lp-secondary :where(h1, h2, h3, h4) {
+    line-height: 1.22;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
+}
+.blue .lp-secondary :is(h1, h2):is(.text-2xl, .text-3xl, .font-light) {
+    font-weight: 665;
+    font-size: var(--lp-heading);
+    letter-spacing: -0.04em;
+    color: var(--text);
+}
+.blue .lp-secondary :is(.text-base, .text-sm) {
+    line-height: 1.45;
+}
+.blue .lp-secondary :is(.text-sm) {
+    font-size: 14px;
+}
+.blue .lp-secondary :is(.text-xs) {
+    font-size: 12px;
+}
+.blue .lp-secondary :is(.text-gray-500, .text-gray-400):not(.text-white) {
+    color: var(--muted);
+}
+.blue .lp-secondary :is(.text-gray-900, .text-gray-800):not(.text-white) {
+    color: var(--text);
+}
+.blue .lp-primary,
+.blue
+    :is(button, a):is(
+        .bg-blue-600,
+        .bg-indigo-600,
+        .bg-blue-500,
+        .bg-green-600,
+        .bg-purple-600
+    ).text-white {
+    background: var(--lp-add);
+    color: white;
+    border-color: transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 580;
+}
+.blue .lp-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 16px;
+}
+.blue :is(button, a).text-white:is(.bg-red-500, .bg-red-600, .bg-orange-500) {
+    background: var(--sunrise);
+    color: var(--apricotInk);
+    font-weight: 600;
+    border-radius: 10px;
+}
+.blue
+    :where(.absolute, .fixed):is(.shadow-lg, .shadow-xl, .shadow-2xl):not(
+        .lp-sidebar
+    ) {
+    background-color: var(--lp-sheet);
+    box-shadow: var(--lp-float);
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    color: var(--text);
+    max-width: calc(100vw - 16px);
+}
+.blue
+    :is(.fixed.inset-0, .fixed.inset-x-0):is(
+        .bg-black,
+        .bg-gray-900,
+        .bg-gray-500
+    ) {
+    background: var(--lp-overlay);
+}
+.blue
+    :is([role='dialog'], .fixed.inset-0)
+    > :is(
+        .shadow-xl,
+        .rounded-xl,
+        .rounded-2xl,
+        .rounded-lg,
+        .shadow-2xl,
+        .shadow-lg
+    ):not(.absolute),
+.blue :is(.fixed, .absolute)[role='dialog']:not(.inset-0) {
+    background-color: var(--lp-sheet);
+    color: var(--text);
+    border: 1px solid var(--line);
+    box-shadow: var(--lp-float);
+    border-radius: 18px;
+}
+.blue :is([role='dialog'], .fixed.inset-0) :is(h2, h3).font-light {
+    font-size: 22px;
+    font-weight: 640;
+    letter-spacing: -0.55px;
+}
+.blue [role='dialog'] :is(button, a):is(.px-4, .px-3) {
+    min-height: 38px;
+    border-radius: 10px;
+}
+.blue .lp-toast-stack {
+    position: fixed;
+    top: calc(var(--lp-header) + 10px);
+    right: 16px;
+    z-index: 10100;
+    max-width: min(420px, calc(100vw - 32px));
+}
+.blue .lp-toast {
+    padding: 14px 16px;
+    background: var(--lp-sheet);
+    border: 1px solid var(--line);
+    color: var(--text);
+    box-shadow: var(--lp-float);
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+.lp-toast svg {
+    color: var(--accent);
+}
+.lp-toast[role='alert'] svg {
+    color: var(--hot);
+}
+.lp-toast button {
+    color: var(--accent);
+}
+.blue .lp-viewport,
+.blue .lp-sidebar,
+.blue [class*='overflow-y-auto'] {
+    scrollbar-color: var(--edge) transparent;
+    scrollbar-width: thin;
+}
+.blue .lp-account-menu,
+.blue .lp-alert-list {
+    background: var(--lp-sheet);
+}
+.blue .lp-utilities :is(.lp-mobile-search, .lp-desktop-search) input {
+    min-width: 0;
+    color: var(--text);
+    font-size: 14px;
+}
+.blue
+    .lp-utilities
+    :is(.lp-mobile-search, .lp-desktop-search)
+    input:focus-visible {
+    outline: none;
+}
+.blue
+    .lp-utilities
+    :is(.lp-mobile-search, .lp-desktop-search)
+    div:has(> input:focus) {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+.blue
+    :is(.lp-mobile-search, .lp-desktop-search)
+    :is(.bg-white, .bg-gray-100, .bg-gray-50) {
+    color: var(--text);
+}
+@media (max-width: 767px) {
+    .blue
+        :is(.fixed.inset-0, [role='dialog']):not(.lp-scrim)
+        :where(input, select, textarea):not([type='checkbox'], [type='radio']) {
+        max-width: 100%;
+    }
+    .blue :is(input, textarea, select):focus {
+        font-size: 16px;
+    }
+    .blue .lp-secondary :is(h1, h2):is(.text-2xl, .text-3xl, .font-light) {
+        font-size: 26px;
+    }
+    .blue [role='dialog'] :is(button, a):is(.px-4, .px-3) {
+        min-height: 42px;
+    }
+    .blue .lp-utilities .lp-mobile-search input {
+        font-size: 16px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .blue *,
+    .blue *::before,
+    .blue *::after {
+        transition-duration: 0s !important;
+        animation-duration: 0s !important;
+    }
+}

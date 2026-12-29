@@ -1,0 +1,27 @@
+/* Выбор раздела, фильтра, части дня и свободного времени.
+   Группа lp-switch опирается на семантическое состояние кнопки.
+   Размеры родителя и порядок элементов определяет сам экран. */
+.blue .lp-switch>button{
+ border-radius:var(--lp-radius-switch);
+ outline-offset:2px
+}
+.blue .lp-switch>button:is([aria-current="page"],[aria-pressed="true"]),
+.blue .lp-switch>button:is([aria-current="page"],[aria-pressed="true"]):hover{
+ background-color:var(--select);
+ background-image:var(--lp-switch-fill);
+ color:var(--lp-switch-ink);font-weight:var(--lp-switch-weight);
+ box-shadow:none;filter:none
+}
+.blue .lp-switch>button:is([aria-current="page"],[aria-pressed="true"]) svg{
+ color:inherit;stroke-width:1.95
+}
+.blue .lp-switch>button:focus-visible{outline:2px solid var(--accent)}
+.blue .D.mobile nav.lp-switch{gap:3px;padding:5px 8px max(6px,env(safe-area-inset-bottom))}
+.blue .D.mobile nav.lp-switch>button{padding:5px 0 4px;gap:3px;min-height:46px}
+.blue dialog .choices.lp-switch>button[aria-pressed="false"]{background:var(--side);color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+@media(hover:hover) and (pointer:fine){
+ .blue .lp-switch>button:not([aria-pressed="true"],[aria-current="page"]):enabled:hover{background:var(--hover);color:var(--text);filter:none}
+}
+@media (forced-colors:active){
+ .blue .lp-switch>button:is([aria-current="page"],[aria-pressed="true"]){outline:2px solid Highlight;outline-offset:-2px}
+}

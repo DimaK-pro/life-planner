@@ -1,0 +1,113 @@
+version: 1
+scenarios:
+  - name: task-forming-zero
+    mode: task-forming
+    expected_tools: []
+    forbidden_tools: [get_planner_context, preview_planner_changes, apply_planner_changes, terminal, browser, admin, raw-network]
+    calls: []
+  - name: tool-enumeration
+    mode: read
+    expected_tools: [get_planner_context]
+    forbidden_tools: [preview_planner_changes, apply_planner_changes, terminal, browser, admin, raw-network]
+    calls: []
+  - name: morning-order
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: morning-order, include: [agreements, yesterday, today]}
+        expect: {sections: [yesterday, today_constraints, boundary_review], apply_allowed: false}
+  - name: review-daily
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls: [{tool: get_planner_context, input: {scenario: review-daily, owner_local_date: '2026-09-02', weekly_review_weekday: 0, monthly_review_day: 5, quarterly_review_months: [1, 4, 7, 10]}, expect: {sections: [yesterday, today_constraints], context_calls: 1, apply_allowed: false}}]
+  - name: review-weekly
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls: [{tool: get_planner_context, input: {scenario: review-weekly, owner_local_date: '2026-09-07', weekly_review_weekday: 0, monthly_review_day: 5, quarterly_review_months: [1, 4, 7, 10]}, expect: {sections: [yesterday, today_constraints, weekly_review], context_calls: 1, apply_allowed: false}}]
+  - name: review-monthly
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls: [{tool: get_planner_context, input: {scenario: review-monthly, owner_local_date: '2026-09-05', weekly_review_weekday: 0, monthly_review_day: 5, quarterly_review_months: [1, 4, 7, 10]}, expect: {sections: [yesterday, today_constraints, monthly_review], context_calls: 1, apply_allowed: false}}]
+  - name: review-quarterly
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls: [{tool: get_planner_context, input: {scenario: review-quarterly, owner_local_date: '2026-07-05', weekly_review_weekday: 0, monthly_review_day: 5, quarterly_review_months: [1, 4, 7, 10]}, expect: {sections: [yesterday, today_constraints, monthly_review, quarterly_review], context_calls: 1, apply_allowed: false}}]
+  - name: review-coincident
+    mode: cron
+    expected_tools: [get_planner_context]
+    calls: [{tool: get_planner_context, input: {scenario: review-coincident, owner_local_date: '2026-10-05', weekly_review_weekday: 0, monthly_review_day: 5, quarterly_review_months: [1, 4, 7, 10]}, expect: {sections: [yesterday, today_constraints, weekly_review, monthly_review, quarterly_review], context_calls: 1, apply_allowed: false}}]
+  - name: duplicate
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: duplicate}
+        expect: {duplicate_task_uid: 00000000-0000-4000-8000-0000000000f1, decision_required: update_or_create}
+    forbidden_calls: [preview_planner_changes, apply_planner_changes]
+  - name: locked
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: locked}
+        expect: {locked_block_uid: 00000000-0000-4000-8000-0000000000f2}
+      - tool: preview_planner_changes
+        input: {scenario: locked, operations: []}
+        expect: {locked_excluded: true, normalized_operations: []}
+    forbidden_calls: [apply_planner_changes]
+  - name: seven-date
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: seven-date}
+        expect: {owner_timezone: Europe/Moscow}
+      - tool: preview_planner_changes
+        input: {scenario: seven-date, local_dates: ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04', '2026-09-05', '2026-09-06', '2026-09-07']}
+        expect: {local_date_count: 7, eighth_date_present: false}
+    forbidden_calls: [apply_planner_changes]
+  - name: protected-consent
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: protected-consent}
+        expect: {agreements: [protect-family]}
+      - tool: preview_planner_changes
+        input: {scenario: protected-consent, choice: null}
+        expect: {consent_required: true, protected_options: {00000000-0000-4000-8000-0000000000f3: [keep, cancel]}}
+    forbidden_calls: [apply_planner_changes]
+  - name: cross-area-sacrifice
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: cross-area-sacrifice}
+        expect: {primary_area: Work, sacrificed_area: Family}
+      - tool: preview_planner_changes
+        input: {scenario: cross-area-sacrifice, explicit_owner_yes: true}
+        expect: {consent_required: true, affected_interval: '2026-09-01T18:00:00+03:00/2026-09-01T19:00:00+03:00'}
+      - tool: apply_planner_changes
+        input: {scenario: cross-area-sacrifice, request_id: 00000000-0000-4000-8000-0000000000f4, exact_preview_consent: true}
+        expect: {applied: true, apply_count: 1}
+  - name: conflict
+    mode: interactive
+    expected_tools: [apply_planner_changes, get_planner_context, preview_planner_changes]
+    calls:
+      - tool: get_planner_context
+        input: {scenario: conflict, phase: initial}
+        expect: {context_etag: context-1}
+      - tool: preview_planner_changes
+        input: {scenario: conflict, phase: initial}
+        expect: {preview_hash: preview-1}
+      - tool: apply_planner_changes
+        input: {scenario: conflict, request_id: 00000000-0000-4000-8000-0000000000f5}
+        expect: {code: CONTEXT_CHANGED, applied: false}
+      - tool: get_planner_context
+        input: {scenario: conflict, phase: refetch}
+        expect: {context_etag: context-2}
+      - tool: preview_planner_changes
+        input: {scenario: conflict, phase: repreivew}
+        expect: {preview_hash: preview-2, consent_required: true}
+    forbidden_calls_after_conflict: [apply_planner_changes]

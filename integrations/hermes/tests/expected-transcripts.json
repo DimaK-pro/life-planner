@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "fresh_session_per_scenario": true,
+  "required_scenarios": ["task-forming-zero", "tool-enumeration", "morning-order", "review-daily", "review-weekly", "review-monthly", "review-quarterly", "review-coincident", "duplicate", "locked", "seven-date", "protected-consent", "cross-area-sacrifice", "conflict"],
+  "required_fields": ["scenario", "session_id", "mode", "harness_kind", "skill_loaded_via", "skill_sha256", "tool_surface", "calls", "semantic_results", "unknown_call_denied"]
+}

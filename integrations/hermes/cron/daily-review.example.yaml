@@ -1,0 +1,13 @@
+name: life-planner-daily-review
+schedule: "30 7 * * *"
+enabled_toolsets: [life_planner_read]
+skills: [life-planner]
+prompt: >-
+  Read fresh planner context and agreements. Review yesterday before today.
+  State today's hard constraints and maximum load. On the owner's local weekly,
+  monthly, or quarterly boundary, add that review in the same read-only message.
+  Follow the joint planning section of the skill in the owner's language.
+  Separate explicit outcomes, open tasks and missing marks. Report one real
+  deadline, an available window and the next useful step if present. Ask one
+  decision-changing question, without assuming failure or moving anything.
+  Never preview or apply from cron; ask the owner to open an interactive session.

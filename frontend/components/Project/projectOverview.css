@@ -1,0 +1,191 @@
+.blue .lp-project-create {
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 6px;
+}
+.blue .lp-project-create summary,
+.blue .lp-project-summary summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    list-style: none;
+    color: var(--accent);
+    font-weight: 550;
+    font-size: 14px;
+    min-height: 40px;
+}
+.blue
+    :is(.lp-project-create, .lp-project-summary)
+    summary::-webkit-details-marker {
+    display: none;
+}
+.blue .lp-project-create summary::before {
+    content: '+';
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    font-size: 20px;
+    line-height: 1;
+    background: var(--mist);
+    border-radius: 7px;
+}
+.blue .lp-project-create[open] summary::before {
+    content: '−';
+}
+.blue .lp-project-summary {
+    color: var(--text);
+    font-size: 14px;
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+}
+.blue .lp-project-summary section {
+    border: 1px solid var(--line);
+    padding: 16px 18px;
+    border-radius: var(--lp-radius-card);
+    min-width: 0;
+    background: var(--bg);
+}
+.blue .lp-project-summary h3 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 16px;
+    letter-spacing: -0.25px;
+    font-weight: 600;
+    gap: 10px;
+}
+.blue .lp-project-summary h3 span,
+.blue .lp-project-summary p,
+.blue .lp-project-summary summary {
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: normal;
+}
+.blue .lp-project-summary p {
+    margin-top: 7px;
+}
+.blue .lp-project-summary summary {
+    min-height: 28px;
+    justify-content: space-between;
+}
+.blue .lp-project-summary summary::after {
+    content: '';
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    width: 7px;
+    height: 7px;
+    transform: rotate(45deg);
+    margin-right: 3px;
+}
+.blue .lp-project-summary details[open] summary::after {
+    transform: rotate(225deg);
+}
+.blue .lp-project-progress {
+    height: 6px;
+    border-radius: 4px;
+    margin: 12px 0 6px;
+    background: var(--select);
+    overflow: hidden;
+}
+.blue .lp-project-progress div {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 4px;
+}
+.blue .lp-project-deadline {
+    display: grid;
+    grid-template-columns: 66px 1fr;
+    gap: 12px;
+    align-items: center;
+    padding: 11px 0;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.blue .lp-project-deadline + .lp-project-deadline {
+    border-top: 1px solid var(--line);
+}
+.blue .lp-project-deadline:last-child {
+    padding-bottom: 1px;
+}
+.blue .lp-project-deadline time {
+    font-variant-numeric: tabular-nums;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 1px;
+    background: var(--mist);
+    color: var(--accent);
+    font-size: 12px;
+    min-height: 42px;
+    padding: 4px;
+    border-radius: var(--lp-radius-cell);
+    font-weight: 550;
+}
+.blue .lp-project-deadline time span {
+    font-weight: 450;
+}
+.blue .lp-project-deadline time.soon {
+    background: var(--blush);
+    color: var(--apricotText);
+}
+.blue .lp-project-deadline em {
+    color: var(--apricotText);
+    font-style: normal;
+}
+.blue .lp-project-summary a:hover,
+.blue .lp-project-summary summary:hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.blue .lp-project-summary .lp-next-task {
+    display: block;
+    margin-top: 8px;
+    overflow-wrap: anywhere;
+}
+.blue .lp-project-summary .lp-add-slot {
+    border-radius: var(--lp-radius-switch);
+    padding: 8px 12px;
+    color: var(--accent);
+    margin-top: 12px;
+    background: var(--mist);
+    font-weight: 550;
+}
+.blue .lp-project-summary .lp-add-slot:hover {
+    background: var(--select);
+}
+@media (min-width: 900px) and (max-width: 1279px) {
+    .blue .lp-project-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+    }
+    .blue .lp-project-summary section:nth-child(2) {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
+
+.blue .lp-project-detail .lp-project-meta svg {
+    color: inherit;
+}
+.blue .lp-project-detail .lp-project-hero:not(.illustrated) {
+    min-height: 0;
+    margin-bottom: 16px;
+}
+.blue .lp-project-detail .lp-project-hero:not(.illustrated) .lp-project-meta {
+    margin-top: 12px;
+}
+@media (max-width: 640px) {
+    .blue .lp-project-detail .lp-project-hero:not(.illustrated) {
+        padding: 14px 16px;
+    }
+    .blue .lp-project-detail .lp-relation {
+        padding: 3px 0;
+    }
+    .blue .lp-project-detail .lp-relation summary {
+        font-size: 13px;
+    }
+}

@@ -1,0 +1,749 @@
+import { plannerText } from '../utils/plannerTranslation';
+import { getCurrentUser } from '../utils/userUtils';
+import {
+    assertScopeOwner,
+    ScopeRouteOwnerUnavailable,
+} from '../utils/scopePlannerAdapter';
+import { usePlannerMutationContext } from '../hooks/usePlannerMutationContext';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import {
+    MagnifyingGlassIcon,
+    PlusIcon,
+    Squares2X2Icon,
+    Bars3Icon,
+    ClockIcon,
+} from '@heroicons/react/24/solid';
+import Tooltip from './Shared/Tooltip';
+import ProjectModal from './Project/ProjectModal';
+import SortFilter from './Shared/SortFilter';
+import FilterDropdown, { FilterOption } from './Shared/FilterDropdown';
+import { useStore } from '../store/useStore';
+import {
+    fetchProjects,
+    createProject,
+    updateProject,
+    ScopePreviewCancelled,
+    upsertProjectsByUid,
+} from '../utils/projectsService';
+import { fetchAreas } from '../utils/areasService';
+import { useTranslation } from 'react-i18next';
+import { SortOption } from './Shared/SortFilterButton';
+import { extractUidFromSlug } from '../utils/slugUtils';
+
+import { Project, ProjectStatus } from '../entities/Project';
+import { useSearchParams } from 'react-router-dom';
+import ProjectItem from './Project/ProjectItem';
+import ProjectShareModal from './Project/ProjectShareModal';
+import { useToast } from './Shared/ToastContext';
+
+const Projects: React.FC = () => {
+    const { t } = useTranslation();
+    const projectOwner = getCurrentUser();
+    const projectOwnerUid = projectOwner?.uid ?? null;
+    const projectOwnerTimezone = projectOwner?.timezone ?? null;
+    const projectMutationMounted = useRef(true);
+    useEffect(() => {
+        projectMutationMounted.current = true;
+        return () => {
+            projectMutationMounted.current = false;
+        };
+    }, []);
+    const captureProjectMutation = () => {
+        const ownerUid = projectOwnerUid,
+            timezone = projectOwnerTimezone,
+            path = window.location.pathname;
+        const baseline = useStore.getState().projectsStore.projects;
+        const assertCurrent = () => {
+            if (
+                !projectMutationMounted.current ||
+                window.location.pathname !== path
+            )
+                throw new ScopeRouteOwnerUnavailable();
+            if (!ownerUid) throw new Error('SCOPE_OWNER_REQUIRED');
+            assertScopeOwner(ownerUid);
+            if (getCurrentUser()?.timezone !== timezone)
+                throw new Error('OWNER_TIMEZONE_CONTEXT_MISMATCH');
+        };
+        assertCurrent();
+        const publish = (rows: Project | Project[]) => {
+            assertCurrent();
+            const store = useStore.getState().projectsStore;
+            const next = upsertProjectsByUid(store.projects, rows, baseline);
+            store.setProjects(next);
+            return next;
+        };
+        return { ownerUid: ownerUid!, assertCurrent, publish };
+    };
+
+    const { context: plannerContext, reload: reloadPlannerContext } =
+        usePlannerMutationContext();
+    const { showErrorToast } = useToast();
+    const {
+        areas,
+        setAreas,
+        setError: setAreasError,
+    } = useStore((state) => state.areasStore);
+    const { projects, setError: setProjectsError } = useStore(
+        (state) => state.projectsStore
+    );
+    const { isLoading, isError } = useStore((state) => state.projectsStore);
+
+    // Try using a ref to avoid React state conflicts
+    const modalStateRef = useRef({
+        isOpen: false,
+        projectToEdit: null as Project | null,
+    });
+    const [modalState, setModalState] = useState({
+        isOpen: false,
+        projectToEdit: null as Project | null,
+    });
+    const [shareModal, setShareModal] = useState<{
+        isOpen: boolean;
+        project: Project | null;
+    }>({ isOpen: false, project: null });
+    const [activeDropdown, setActiveDropdown] = useState<number | null>(null);
+    const [searchQuery, setSearchQuery] = useState<string>('');
+    const [viewMode, setViewMode] = useState<'cards' | 'list'>(() => {
+        const saved = localStorage.getItem('projectsViewMode');
+        return saved === 'list' || saved === 'cards' ? saved : 'cards';
+    });
+    const [isSearchExpanded, setIsSearchExpanded] = useState<boolean>(false);
+    const [orderBy, setOrderBy] = useState<string>(() => {
+        const saved = localStorage.getItem('projectsSortOrder');
+        return saved || 'created_at:desc';
+    });
+
+    const [searchParams, setSearchParams] = useSearchParams();
+    const statusFilter = searchParams.get('status') || 'not_completed';
+    const somedayFilter = searchParams.get('someday') === '1';
+
+    // Restore persisted filters from localStorage on first mount (URL params take precedence)
+    useEffect(() => {
+        const params = new URLSearchParams(searchParams);
+        let changed = false;
+
+        if (!params.has('status')) {
+            const saved = localStorage.getItem('projectsStatusFilter');
+            if (saved && saved !== 'not_completed') {
+                params.set('status', saved);
+                changed = true;
+            }
+        }
+
+        if (!params.has('area')) {
+            const saved = localStorage.getItem('projectsAreaFilter');
+            if (saved) {
+                params.set('area', saved);
+                changed = true;
+            }
+        }
+
+        if (!params.has('someday')) {
+            const saved = localStorage.getItem('projectsSomedayFilter');
+            if (saved === '1') {
+                params.set('someday', '1');
+                changed = true;
+            }
+        }
+
+        if (changed) {
+            setSearchParams(params, { replace: true });
+        }
+    }, []);
+
+    // Get area UID from URL parameters
+    const getAreaUidFromParams = () => {
+        const areaParam = searchParams.get('area');
+
+        if (areaParam) {
+            // Extract area UID from the area parameter (format: uid-name-slug or just uid)
+            return extractUidFromSlug(areaParam);
+        }
+
+        return '';
+    };
+
+    // Sort options for the filter button
+    const sortOptions: SortOption[] = [
+        { value: 'created_at:desc', label: t('sort.created_at', 'Created At') },
+        { value: 'name:asc', label: t('sort.name', 'Name') },
+        { value: 'due_date_at:asc', label: t('sort.due_date', 'Due Date') },
+        {
+            value: 'updated_at:desc',
+            label: t('common.updated', plannerText('Updated')),
+        },
+    ];
+
+    // Filter options for dropdowns
+    const statusOptions: FilterOption[] = [
+        { value: 'all', label: t('projects.filters.all') },
+        {
+            value: 'not_started',
+            label: t('projectStatus.not_started', 'Not Started'),
+        },
+        { value: 'planned', label: t('projectStatus.planned', 'Planned') },
+        {
+            value: 'in_progress',
+            label: t('projectStatus.in_progress', 'In Progress'),
+        },
+        { value: 'waiting', label: t('projectStatus.waiting', 'Waiting') },
+        { value: 'done', label: t('projectStatus.done', 'Completed') },
+        {
+            value: 'cancelled',
+            label: t('projectStatus.cancelled', 'Cancelled'),
+        },
+        { value: 'divider', label: '' },
+        {
+            value: 'not_completed',
+            label: t('projects.filters.notCompleted', 'Not Completed'),
+        },
+    ];
+
+    const areaOptions: FilterOption[] = [
+        { value: '', label: t('projects.filters.allAreas') },
+        ...areas.map((area) => ({
+            value: area.uid,
+            label: area.name,
+        })),
+    ];
+
+    useEffect(() => {
+        const loadAreas = async () => {
+            try {
+                const areasData = await fetchAreas();
+                setAreas(areasData);
+            } catch (error) {
+                console.error('Failed to fetch areas:', error);
+                setAreasError(true);
+            }
+        };
+
+        loadAreas();
+    }, []);
+
+    // Persist viewMode to localStorage
+    useEffect(() => {
+        localStorage.setItem('projectsViewMode', viewMode);
+    }, [viewMode]);
+
+    // Projects are now loaded by Layout component into global store
+
+    // Modal state tracking removed after fixing the issue
+
+    // Handle click outside to close dropdown and escape key
+    useEffect(() => {
+        const handleClickOutside = (event: MouseEvent) => {
+            if (activeDropdown === null) return;
+
+            const target = event.target as Element;
+
+            // Check if clicking inside any dropdown container
+            const isInsideDropdown = target.closest('.dropdown-container');
+
+            if (!isInsideDropdown) {
+                setActiveDropdown(null);
+            }
+        };
+
+        const handleEscapeKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && activeDropdown !== null) {
+                setActiveDropdown(null);
+            }
+        };
+
+        if (activeDropdown !== null) {
+            document.addEventListener('click', handleClickOutside, true);
+            document.addEventListener('keydown', handleEscapeKey);
+        }
+
+        return () => {
+            document.removeEventListener('click', handleClickOutside, true);
+            document.removeEventListener('keydown', handleEscapeKey);
+        };
+    }, [activeDropdown]);
+
+    // Persist sort order to localStorage
+    useEffect(() => {
+        localStorage.setItem('projectsSortOrder', orderBy);
+    }, [orderBy]);
+
+    // Handle sort change
+    const handleSortChange = (newOrderBy: string) => {
+        setOrderBy(newOrderBy);
+    };
+    const handleSaveProject = async (
+        current: Project | null,
+        draft: Project,
+        onStale: (caught: unknown) => Promise<void>
+    ): Promise<Project | null> => {
+        const mutation = captureProjectMutation();
+        try {
+            const publish = async (saved: Project) => {
+                const rows = await fetchProjects(
+                    'all',
+                    '',
+                    'active',
+                    undefined,
+                    mutation.ownerUid
+                );
+                mutation.assertCurrent();
+                mutation.publish(upsertProjectsByUid(rows, saved));
+            };
+            return current
+                ? await updateProject(current, draft, onStale, publish)
+                : await createProject(draft, onStale, publish);
+        } catch (error) {
+            if (error instanceof ScopePreviewCancelled) return null;
+            mutation.assertCurrent();
+            setProjectsError(true);
+            throw error;
+        }
+    };
+
+    const handleEditProject = (project: Project | null) => {
+        modalStateRef.current = {
+            isOpen: true,
+            projectToEdit: project,
+        };
+        setModalState({
+            isOpen: true,
+            projectToEdit: project,
+        });
+    };
+    const handleStatusChange = async (
+        project: Project,
+        newStatus: ProjectStatus
+    ) => {
+        if (!project.uid) return;
+        const current = plannerContext?.projects.find(
+            (row) => row.uid === project.uid
+        );
+        if (!current?.scope_etag) {
+            setProjectsError(true);
+            return;
+        }
+        const mutation = captureProjectMutation();
+        try {
+            await updateProject(
+                structuredClone(current) as Project,
+                { status: newStatus },
+                async () => {
+                    mutation.assertCurrent();
+                    const next = await reloadPlannerContext();
+                    mutation.publish(next.projects as Project[]);
+                },
+                async (saved) => {
+                    mutation.publish(saved);
+                }
+            );
+        } catch (error) {
+            if (error instanceof ScopePreviewCancelled) return;
+            try {
+                mutation.assertCurrent();
+            } catch {
+                return;
+            }
+            showErrorToast(
+                t(
+                    'errors.projectStatusUpdateFailed',
+                    plannerText('Failed to update project status')
+                )
+            );
+        }
+    };
+
+    const getCompletionPercentage = (project: Project) => {
+        // Now the completion percentage comes directly from the backend
+        return (project as any).completion_percentage || 0;
+    };
+
+    const handleStatusFilterChange = (value: string) => {
+        const params = new URLSearchParams(searchParams);
+
+        if (value === 'not_completed') {
+            params.delete('status');
+        } else {
+            params.set('status', value);
+        }
+        localStorage.setItem('projectsStatusFilter', value);
+        setSearchParams(params);
+    };
+
+    const handleSomedayToggle = () => {
+        const params = new URLSearchParams(searchParams);
+        if (somedayFilter) {
+            params.delete('someday');
+            localStorage.setItem('projectsSomedayFilter', '0');
+        } else {
+            params.set('someday', '1');
+            localStorage.setItem('projectsSomedayFilter', '1');
+        }
+        setSearchParams(params);
+    };
+
+    const handleAreaFilterChange = (value: string) => {
+        const params = new URLSearchParams(searchParams);
+
+        params.delete('area');
+
+        if (value !== '') {
+            params.set('area', value);
+        }
+        localStorage.setItem('projectsAreaFilter', value);
+        setSearchParams(params);
+    };
+
+    // Update the area filter when areas are loaded (to handle area UID lookups)
+    const actualAreaFilter = useMemo(() => {
+        return getAreaUidFromParams();
+    }, [searchParams, areas]);
+
+    // Filter, sort and search projects
+    const displayProjects = useMemo(() => {
+        let filteredProjects = [...projects];
+
+        // Apply status filter
+        if (statusFilter === 'not_completed') {
+            filteredProjects = filteredProjects.filter(
+                (project) =>
+                    project.status !== 'done' && project.status !== 'cancelled'
+            );
+        } else if (statusFilter !== 'all') {
+            filteredProjects = filteredProjects.filter(
+                (project) => project.status === statusFilter
+            );
+        }
+
+        // Apply area filter by UID
+        if (actualAreaFilter) {
+            filteredProjects = filteredProjects.filter((project) => {
+                const projectArea = project.area || (project as any).Area;
+                return projectArea?.uid === actualAreaFilter;
+            });
+        }
+
+        // Hide someday-tagged projects unless the button is active
+        if (!somedayFilter) {
+            filteredProjects = filteredProjects.filter(
+                (project) =>
+                    !project.tags?.some(
+                        (tag) => tag.name.toLowerCase() === 'someday'
+                    )
+            );
+        }
+
+        // Apply search filter
+        if (searchQuery.trim()) {
+            filteredProjects = filteredProjects.filter(
+                (project) =>
+                    project.name
+                        .toLowerCase()
+                        .includes(searchQuery.toLowerCase()) ||
+                    (project.description &&
+                        project.description
+                            .toLowerCase()
+                            .includes(searchQuery.toLowerCase()))
+            );
+        }
+
+        // Apply sorting
+        filteredProjects.sort((a, b) => {
+            const [field, direction] = orderBy.split(':');
+            const isAsc = direction === 'asc';
+
+            let valueA, valueB;
+
+            switch (field) {
+                case 'name':
+                    valueA = a.name?.toLowerCase() || '';
+                    valueB = b.name?.toLowerCase() || '';
+                    break;
+                case 'due_date_at':
+                    valueA = a.due_date_at
+                        ? new Date(a.due_date_at).getTime()
+                        : 0;
+                    valueB = b.due_date_at
+                        ? new Date(b.due_date_at).getTime()
+                        : 0;
+                    break;
+                case 'updated_at':
+                    valueA = a.updated_at
+                        ? new Date(a.updated_at).getTime()
+                        : 0;
+                    valueB = b.updated_at
+                        ? new Date(b.updated_at).getTime()
+                        : 0;
+                    break;
+                case 'created_at':
+                default:
+                    valueA = a.created_at
+                        ? new Date(a.created_at).getTime()
+                        : 0;
+                    valueB = b.created_at
+                        ? new Date(b.created_at).getTime()
+                        : 0;
+                    break;
+            }
+
+            if (valueA < valueB) return isAsc ? -1 : 1;
+            if (valueA > valueB) return isAsc ? 1 : -1;
+            return 0;
+        });
+
+        return filteredProjects;
+    }, [
+        projects,
+        statusFilter,
+        actualAreaFilter,
+        somedayFilter,
+        searchQuery,
+        orderBy,
+    ]);
+
+    if (isLoading) {
+        return (
+            <div className="flex items-center justify-center h-screen bg-gray-100 dark:bg-gray-900">
+                <div className="text-xl font-semibold text-gray-700 dark:text-gray-200">
+                    {t('projects.loading')}
+                </div>
+            </div>
+        );
+    }
+
+    if (isError) {
+        return (
+            <div className="flex items-center justify-center h-screen bg-gray-100 dark:bg-gray-900">
+                <div className="text-red-500 text-lg">
+                    {t('projects.error')}
+                </div>
+            </div>
+        );
+    }
+
+    return (
+        <div className="lp-collection lp-projects">
+            <div className="lp-collection-inner">
+                <header className="lp-collection-title">
+                    <h1>
+                        {t('projects.title')}{' '}
+                        <small>{displayProjects.length}</small>
+                    </h1>
+                    <button
+                        type="button"
+                        className="lp-new-collection"
+                        aria-label={t(
+                            'projects.addProject',
+                            plannerText('Create project')
+                        )}
+                        disabled={!plannerContext}
+                        onClick={() => handleEditProject(null)}
+                    >
+                        <PlusIcon aria-hidden="true" />
+                        <span>
+                            {t(
+                                'projects.addProject',
+                                plannerText('Create project')
+                            )}
+                        </span>
+                    </button>
+                </header>
+                <div className="lp-project-filters">
+                    <div className="lp-switch lp-project-mode">
+                        <button
+                            aria-pressed={viewMode === 'cards'}
+                            onClick={() => setViewMode('cards')}
+                            className={`p-2 rounded-md focus:outline-none ${
+                                viewMode === 'cards'
+                                    ? 'bg-blue-500 text-white'
+                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                            }`}
+                            aria-label={t('projects.cardViewAriaLabel')}
+                        >
+                            <Squares2X2Icon className="h-5 w-5" />
+                        </button>
+
+                        <button
+                            aria-pressed={viewMode === 'list'}
+                            onClick={() => setViewMode('list')}
+                            className={`p-2 rounded-md focus:outline-none ${
+                                viewMode === 'list'
+                                    ? 'bg-blue-500 text-white'
+                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                            }`}
+                            aria-label={t('projects.listViewAriaLabel')}
+                        >
+                            <Bars3Icon className="h-5 w-5" />
+                        </button>
+
+                        {/* Search Toggle Button */}
+                        <button
+                            onClick={() =>
+                                setIsSearchExpanded(!isSearchExpanded)
+                            }
+                            className={`p-2 rounded-md focus:outline-none transition-colors ${
+                                isSearchExpanded
+                                    ? 'bg-blue-500 text-white'
+                                    : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                            }`}
+                            aria-pressed={isSearchExpanded}
+                            aria-label={t(
+                                'common.search',
+                                plannerText('Search')
+                            )}
+                        >
+                            <MagnifyingGlassIcon className="h-5 w-5" />
+                        </button>
+                    </div>
+
+                    <div className="lp-project-refine">
+                        {/* Someday Tag Toggle */}
+                        <div className="w-full md:w-auto mb-4 md:mb-0">
+                            <Tooltip
+                                content={
+                                    <div className="w-44">
+                                        <p className="font-bold mb-1">
+                                            {t(
+                                                'projects.filters.someday',
+                                                'Someday'
+                                            )}
+                                        </p>
+                                        <p className="font-normal opacity-80">
+                                            {t(
+                                                'projects.filters.somedayTooltip',
+                                                'Projects tagged "someday" are hidden by default. Click to reveal them.'
+                                            )}
+                                        </p>
+                                    </div>
+                                }
+                                position="bottom"
+                            >
+                                <button
+                                    aria-pressed={somedayFilter}
+                                    onClick={handleSomedayToggle}
+                                    aria-label={t(
+                                        'projects.filters.someday',
+                                        'Someday'
+                                    )}
+                                    className={`p-2 rounded-md focus:outline-none transition-colors ${
+                                        somedayFilter
+                                            ? 'bg-blue-500 text-white'
+                                            : 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'
+                                    }`}
+                                >
+                                    <ClockIcon className="h-5 w-5" />
+                                </button>
+                            </Tooltip>
+                        </div>
+
+                        {/* Status Filter */}
+                        <div className="w-full md:w-auto mb-4 md:mb-0">
+                            <FilterDropdown
+                                options={statusOptions}
+                                value={statusFilter}
+                                onChange={handleStatusFilterChange}
+                                size="desktop"
+                                autoWidth={true}
+                            />
+                        </div>
+
+                        {/* Area Filter */}
+                        <div className="w-full md:w-auto mb-4 md:mb-0">
+                            <FilterDropdown
+                                options={areaOptions}
+                                value={actualAreaFilter}
+                                onChange={handleAreaFilterChange}
+                                size="desktop"
+                                autoWidth={true}
+                            />
+                        </div>
+
+                        {/* Sort Filter Button */}
+                        <SortFilter
+                            sortOptions={sortOptions}
+                            sortValue={orderBy}
+                            onSortChange={handleSortChange}
+                        />
+                    </div>
+                </div>
+
+                {/* Collapsible Search Bar */}
+                <div
+                    className={`transition-all duration-300 ease-in-out overflow-hidden ${
+                        isSearchExpanded
+                            ? 'max-h-20 opacity-100 mb-4'
+                            : 'max-h-0 opacity-0 mb-0'
+                    }`}
+                >
+                    <div className="flex items-center bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-md shadow-sm p-2">
+                        <MagnifyingGlassIcon className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-2" />
+                        <input
+                            type="text"
+                            disabled={!isSearchExpanded}
+                            placeholder={t('projects.searchPlaceholder')}
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            className="w-full bg-transparent border-none focus:ring-0 focus:outline-none dark:text-white"
+                        />
+                    </div>
+                </div>
+
+                {/* Projects Grid/List */}
+                <div
+                    className={`${
+                        viewMode === 'cards'
+                            ? 'lp-project-cards'
+                            : 'lp-project-list'
+                    }`}
+                >
+                    {displayProjects.length === 0 ? (
+                        <div className="lp-collection-blank">
+                            {t('projects.noProjectsFound')}
+                        </div>
+                    ) : (
+                        displayProjects.map((project) => (
+                            <ProjectItem
+                                key={project.id}
+                                project={project}
+                                viewMode={viewMode}
+                                getCompletionPercentage={() =>
+                                    getCompletionPercentage(project)
+                                }
+                                activeDropdown={activeDropdown}
+                                setActiveDropdown={setActiveDropdown}
+                                handleEditProject={handleEditProject}
+                                onOpenShare={(p) =>
+                                    setShareModal({ isOpen: true, project: p })
+                                }
+                                onStatusChange={handleStatusChange}
+                            />
+                        ))
+                    )}
+                </div>
+            </div>
+
+            {modalState.isOpen && (
+                <ProjectModal
+                    isOpen={modalState.isOpen}
+                    onClose={() => {
+                        setModalState({ isOpen: false, projectToEdit: null });
+                    }}
+                    onSave={handleSaveProject}
+                    project={modalState.projectToEdit || undefined}
+                    areas={areas}
+                />
+            )}
+
+            {shareModal.isOpen && shareModal.project && (
+                <ProjectShareModal
+                    isOpen={shareModal.isOpen}
+                    onClose={() =>
+                        setShareModal({ isOpen: false, project: null })
+                    }
+                    project={shareModal.project}
+                />
+            )}
+        </div>
+    );
+};
+
+export default Projects;

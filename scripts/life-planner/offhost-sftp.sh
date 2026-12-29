@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+MODE=${1:-}; shift || true
+PAIR=''; RUNTIME=''; ESCROW=''; RECEIPT=''; DESTINATION=''; OUTPUT=''; HOST=''; PORT=22; USER_NAME=''; REMOTE_ROOT=''; SET_ID=''; KNOWN_HOSTS=''; IDENTITY_FILE=''; EXPECTED_ADDRESSES_FILE=''; HOST_ADDRESSES_FILE=''
+while (($#)); do case "$1" in --pair) PAIR=$2;; --runtime) RUNTIME=$2;; --escrow) ESCROW=$2;; --receipt) RECEIPT=$2;; --destination) DESTINATION=$2;; --output) OUTPUT=$2;; --host) HOST=$2;; --port) PORT=$2;; --user) USER_NAME=$2;; --remote-root) REMOTE_ROOT=$2;; --set-id) SET_ID=$2;; --known-hosts) KNOWN_HOSTS=$2;; --identity-file) IDENTITY_FILE=$2;; --expected-addresses-file) EXPECTED_ADDRESSES_FILE=$2;; --host-addresses-file) HOST_ADDRESSES_FILE=$2;; *) printf '%s\n' "unknown argument: $1" >&2; exit 64;; esac; shift 2; done
+[[ "$MODE" = publish || "$MODE" = fetch ]]; [[ "$HOST" =~ ^[A-Za-z0-9.-]{1,253}$ && "$PORT" =~ ^[0-9]+$ && "$USER_NAME" =~ ^[A-Za-z_][A-Za-z0-9_-]{0,31}$ && "$REMOTE_ROOT" =~ ^/[A-Za-z0-9._/-]+$ && "$SET_ID" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ ]] || exit 64
+((PORT>=1&&PORT<=65535)); [[ "$REMOTE_ROOT" != */ && "$REMOTE_ROOT" != *//* ]]
+IFS=/ read -r -a REMOTE_SEGMENTS <<<"${REMOTE_ROOT#/}"; ((${#REMOTE_SEGMENTS[@]}>0)); for segment in "${REMOTE_SEGMENTS[@]}"; do [[ "$segment" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$ && "$segment" != . && "$segment" != .. ]] || exit 64; done
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)"; PRIVATE="$(mktemp -d)"; chmod 0700 "$PRIVATE"; trap 'rm -rf -- "$PRIVATE"' EXIT INT TERM
+node - "$KNOWN_HOSTS" "$IDENTITY_FILE" "$EXPECTED_ADDRESSES_FILE" "$HOST_ADDRESSES_FILE" "$PRIVATE" <<'NODE'
+const fs=require('node:fs'),path=require('node:path'),sources=process.argv.slice(2,6),destination=process.argv[6],names=['known_hosts','identity','expected-addresses','host-addresses'];for(let index=0;index<sources.length;index+=1){const source=sources[index],before=fs.lstatSync(source);if(!before.isFile()||before.isSymbolicLink()||(index<2&&(before.mode&0o077)!==0))throw new Error('SFTP_TRUST_FILE');const input=fs.openSync(source,fs.constants.O_RDONLY|fs.constants.O_NONBLOCK|fs.constants.O_NOFOLLOW),output=fs.openSync(path.join(destination,names[index]),fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);try{const opened=fs.fstatSync(input),value=fs.readFileSync(input),after=fs.lstatSync(source);if(opened.dev!==before.dev||opened.ino!==before.ino||after.dev!==opened.dev||after.ino!==opened.ino||value.length<1||value.length>1024*1024)throw new Error('SFTP_TRUST_FILE_CHANGED');fs.writeFileSync(output,value);fs.fsyncSync(output);}finally{fs.closeSync(output);fs.closeSync(input);}}const parent=fs.openSync(destination,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);fs.fsyncSync(parent);fs.closeSync(parent);
+NODE
+ATTESTATION="$(NODE_ENV="${NODE_ENV:-}" LIFE_PLANNER_ALLOW_TEST_OFFHOST="${LIFE_PLANNER_ALLOW_TEST_OFFHOST:-}" LIFE_PLANNER_TEST_OFFHOST_ADDRESSES="${LIFE_PLANNER_TEST_OFFHOST_ADDRESSES:-}" node "$SCRIPT_DIR/attest-offhost.js" "$HOST" "$PRIVATE/expected-addresses" "$PRIVATE/host-addresses")"
+if [ "${NODE_ENV:-}" != test ]; then case "$(realpath -- "$IDENTITY_FILE")" in /operations/secrets/*) ;; *) printf '%s\n' 'identity file must be an operations secret' >&2; exit 64;; esac; fi
+CONNECT_ADDRESS="$(node -e 'const v=JSON.parse(process.argv[1]);if(!Array.isArray(v.addresses)||!v.addresses.includes(v.connect_address))process.exit(1);process.stdout.write(v.connect_address)' "$ATTESTATION")"
+if [ "${NODE_ENV:-}" = test ] && [ -n "${LIFE_PLANNER_FAKE_SFTP_ROOT:-}" ]; then SFTP=(/workspace/backend/tests/operations/fake-sftp.js); else
+  SFTP=("$SCRIPT_DIR/with-host-user.sh" /usr/bin/sftp)
+fi
+HOST_KEY_FINGERPRINT="$(node - "$PRIVATE/known_hosts" <<'NODE'
+const crypto=require('node:crypto'),fs=require('node:fs'),rows=fs.readFileSync(process.argv[2],'utf8').trim().split('\n');if(rows.length!==1)process.exit(1);const fields=rows[0].trim().split(/\s+/);if(fields.length!==3||! /^(?:ssh-|ecdsa-|sk-)/.test(fields[1]))process.exit(1);const blob=Buffer.from(fields[2],'base64');if(!blob.length||blob.toString('base64').replace(/=+$/,'')!==fields[2].replace(/=+$/,''))process.exit(1);process.stdout.write('SHA256:'+crypto.createHash('sha256').update(blob).digest('base64').replace(/=+$/,''));
+NODE
+)"; [[ "$HOST_KEY_FINGERPRINT" =~ ^SHA256:[A-Za-z0-9+/]+$ ]]
+BATCH="$PRIVATE/batch"; LOCAL_SET="$PRIVATE/set"
+if [ "$MODE" = publish ]; then
+  test -d "$PAIR"; test ! -L "$PAIR"; test -d "$RUNTIME"; test ! -L "$RUNTIME"; test -f "$ESCROW"; test ! -L "$ESCROW"; test -f "$RECEIPT"; test ! -L "$RECEIPT"
+  node - "$PAIR" "$RUNTIME" "$ESCROW" "$RECEIPT" "$LOCAL_SET" <<'NODE'
+const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),[pair,runtime,escrow,receipt,destination]=process.argv.slice(2),safe=/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/,rows=[],runtimeNames=['hermes-life-planner.tar','life-planner.tar','release-manifest.json'];fs.mkdirSync(destination,{mode:0o700});function copyFile(source,target,relative){const before=fs.lstatSync(source);if(!before.isFile()||before.isSymbolicLink())throw new Error('RECOVERY_SET_FILE');const input=fs.openSync(source,fs.constants.O_RDONLY|fs.constants.O_NONBLOCK|fs.constants.O_NOFOLLOW),output=fs.openSync(target,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600),hash=crypto.createHash('sha256');try{const opened=fs.fstatSync(input),buffer=Buffer.alloc(1024*1024);for(;;){const count=fs.readSync(input,buffer,0,buffer.length,null);if(!count)break;const chunk=buffer.subarray(0,count);hash.update(chunk);fs.writeSync(output,chunk);}fs.fsyncSync(output);const after=fs.lstatSync(source),closed=fs.fstatSync(input);if(after.dev!==opened.dev||after.ino!==opened.ino||closed.size!==opened.size)throw new Error('RECOVERY_SET_SOURCE_CHANGED');rows.push(`${hash.digest('hex')}  ${relative}`);}finally{fs.closeSync(output);fs.closeSync(input);}}function tree(source,target,prefix){const before=fs.lstatSync(source);if(!before.isDirectory()||before.isSymbolicLink())throw new Error('RECOVERY_SET_DIRECTORY');fs.mkdirSync(target,{mode:0o700});for(const name of fs.readdirSync(source).sort()){if(!safe.test(name)||name==='.'||name==='..')throw new Error('RECOVERY_SET_NAME');const child=path.join(source,name),out=path.join(target,name),relative=`${prefix}/${name}`,st=fs.lstatSync(child);if(st.isDirectory()&&!st.isSymbolicLink())tree(child,out,relative);else copyFile(child,out,relative);}const fd=fs.openSync(target,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);fs.fsyncSync(fd);fs.closeSync(fd);}copyFile(path.join(path.dirname(pair),'.life-planner-backup-root'),path.join(destination,'.life-planner-backup-root'),'.life-planner-backup-root');tree(pair,path.join(destination,'backup-pair'),'backup-pair');const runtimeStat=fs.lstatSync(runtime);if(!runtimeStat.isDirectory()||runtimeStat.isSymbolicLink()||JSON.stringify(fs.readdirSync(runtime).sort())!==JSON.stringify(runtimeNames))throw new Error('RECOVERY_RUNTIME_ALLOWLIST');const runtimeTarget=path.join(destination,'runtime');fs.mkdirSync(runtimeTarget,{mode:0o700});for(const name of runtimeNames)copyFile(path.join(runtime,name),path.join(runtimeTarget,name),`runtime/${name}`);const runtimeFd=fs.openSync(runtimeTarget,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);fs.fsyncSync(runtimeFd);fs.closeSync(runtimeFd);copyFile(escrow,path.join(destination,'secret-escrow.json'),'secret-escrow.json');copyFile(receipt,path.join(destination,'recovery-set.json'),'recovery-set.json');rows.sort();const sums=fs.openSync(path.join(destination,'RECOVERY-SHA256SUMS'),fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL,0o600);fs.writeFileSync(sums,rows.join('\n')+'\n');fs.fsyncSync(sums);fs.closeSync(sums);const root=fs.openSync(destination,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);fs.fsyncSync(root);fs.closeSync(root);
+NODE
+  {
+    printf 'mkdir %s/.incoming/%s\n' "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -f %s/.life-planner-backup-root %s/.incoming/%s/.life-planner-backup-root\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -Rf %s/backup-pair %s/.incoming/%s/backup-pair\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -Rf %s/runtime %s/.incoming/%s/runtime\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -f %s/secret-escrow.json %s/.incoming/%s/secret-escrow.json\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -f %s/recovery-set.json %s/.incoming/%s/recovery-set.json\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'put -f %s/RECOVERY-SHA256SUMS %s/.incoming/%s/RECOVERY-SHA256SUMS\n' "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID"
+    printf 'rename %s/.incoming/%s %s/%s\n' "$REMOTE_ROOT" "$SET_ID" "$REMOTE_ROOT" "$SET_ID"
+  } >"$BATCH"
+else
+  test -n "$DESTINATION"; test ! -e "$DESTINATION"; mkdir -m 0700 "$LOCAL_SET"
+  printf 'get %s/%s/.life-planner-backup-root %s/.life-planner-backup-root\nget -r %s/%s/backup-pair %s/backup-pair\nget -r %s/%s/runtime %s/runtime\nget %s/%s/secret-escrow.json %s/secret-escrow.json\nget %s/%s/recovery-set.json %s/recovery-set.json\nget %s/%s/RECOVERY-SHA256SUMS %s/RECOVERY-SHA256SUMS\n' "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" "$REMOTE_ROOT" "$SET_ID" "$LOCAL_SET" >"$BATCH"
+fi
+"${SFTP[@]}" -P "$PORT" -b "$BATCH" -oBatchMode=yes -oStrictHostKeyChecking=yes -oUserKnownHostsFile="$PRIVATE/known_hosts" -oIdentitiesOnly=yes -oHostName="$CONNECT_ADDRESS" -oHostKeyAlias="$HOST" -i "$PRIVATE/identity" -- "$USER_NAME@$HOST"
+SET_DIGEST="$(sha256sum "$LOCAL_SET/RECOVERY-SHA256SUMS" | awk '{print $1}')"; [[ "$SET_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+if [ "$MODE" = fetch ]; then
+  (cd "$LOCAL_SET" && sha256sum --check --strict RECOVERY-SHA256SUMS >/dev/null)
+  node - "$LOCAL_SET" <<'NODE'
+const crypto=require('node:crypto'),fs=require('node:fs'),path=require('node:path'),root=process.argv[2],names=fs.readdirSync(root).sort(),runtimeNames=['hermes-life-planner.tar','life-planner.tar','release-manifest.json'];if(JSON.stringify(names)!==JSON.stringify(['.life-planner-backup-root','RECOVERY-SHA256SUMS','backup-pair','recovery-set.json','runtime','secret-escrow.json'])||JSON.stringify(fs.readdirSync(path.join(root,'runtime')).sort())!==JSON.stringify(runtimeNames)||fs.readFileSync(path.join(root,'.life-planner-backup-root'),'utf8')!=='life-planner-backup-root-v3\n')throw new Error('RECOVERY_DOWNLOAD_NAMES');const receipt=JSON.parse(fs.readFileSync(path.join(root,'recovery-set.json'))),sha=file=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'),runtime=JSON.parse(fs.readFileSync(path.join(root,'runtime/release-manifest.json')));if(receipt.schema!=='life-planner-recovery-set-v1'||receipt.backup_manifest_sha256!==sha(path.join(root,'backup-pair/manifest.json'))||receipt.escrow_sha256!==sha(path.join(root,'secret-escrow.json'))||runtime.schema!=='life-planner-local-release-v2'||runtime.app.commit!==receipt.app_commit)throw new Error('RECOVERY_DOWNLOAD_RECEIPT');
+NODE
+  mv "$LOCAL_SET" "$DESTINATION"; LOCAL_SET=''; PARENT="$(dirname -- "$DESTINATION")"; python3 - "$PARENT" <<'PY'
+import os,sys
+fd=os.open(sys.argv[1],os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW);os.fsync(fd);os.close(fd)
+PY
+fi
+TRANSFER_JSON="$(node -e 'const [mode,id,hostKey,setDigest,attestation]=process.argv.slice(1),value=JSON.parse(attestation);process.stdout.write(JSON.stringify({schema:"life-planner-offhost-transfer-v1",mode,set_id:id,remote_host_key_fingerprint:hostKey,set_sha256:setDigest,addresses:value.addresses,connect_address:value.connect_address,host_addresses_sha256:value.host_addresses_sha256})+"\n")' "$MODE" "$SET_ID" "$HOST_KEY_FINGERPRINT" "$SET_DIGEST" "$ATTESTATION")"
+if [ -n "$OUTPUT" ]; then
+  [[ "$OUTPUT" = /* ]]; PARENT="$(realpath -- "$(dirname -- "$OUTPUT")")"; test ! -e "$OUTPUT"
+  node - "$OUTPUT" "$TRANSFER_JSON" <<'NODE'
+const fs=require('node:fs'),path=require('node:path'),[output,text]=process.argv.slice(2),temporary=path.join(path.dirname(output),`.offhost-${process.pid}.tmp`),fd=fs.openSync(temporary,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);try{fs.writeFileSync(fd,`${text}\n`);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(temporary,output);const parent=fs.openSync(path.dirname(output),fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);try{fs.fsyncSync(parent);}finally{fs.closeSync(parent);}
+NODE
+else
+  printf '%s\n' "$TRANSFER_JSON"
+fi

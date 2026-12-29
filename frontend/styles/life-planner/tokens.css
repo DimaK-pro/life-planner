@@ -1,0 +1,83 @@
+/* Life Planner · 1.0. Базовые значения и роли. Тёмная тема включается
+   классом night на том же элементе, что и blue. */
+:is(body.blue,.blue){
+ --ocean:#164c7a;--blue:#3b80b9;--ice:#bdddea;--peach:#f19b82;
+ --bg:#fff;--side:#f6f7fa;--text:#192331;--muted:#606d80;--line:#e4e8ee;--hover:#f1f5fa;
+ --accent:#195885;--primary:var(--ocean);--select:#e1edf6;--mist:#eaf4fb;
+ --hot:#a03e27;--focus:#103e66;--slotInk:#606b7c;--edge:#ccd5de;
+ --apricotInk:#36221f;--apricotText:#993f29;--blush:color-mix(in srgb,var(--peach) 20%,var(--bg));
+ --sunrise:linear-gradient(126deg,#ffb99e,#ee8c78);
+ --lp-font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+ --lp-caption:12px;--lp-label:14px;--lp-body:15px;--lp-title:19px;
+ --lp-unit:4px;--lp-gap:8px;--lp-inset:16px;--lp-space:24px;
+ --lp-radius-cell:7px;--lp-radius-switch:10px;--lp-radius-card:16px;
+ --lp-switch-weight:620;--lp-switch-ink:#133f64;
+ --lp-switch-start:color-mix(in srgb,var(--peach) 55%,var(--bg));
+ --lp-switch-fill:linear-gradient(126deg,var(--lp-switch-start),36%,var(--select) 80%);
+ --lp-current-end:#114875;
+ --lp-current:linear-gradient(to bottom right,#fab093 2%,21%,var(--lp-current-end) 61%);
+ --lp-day-current:linear-gradient(to bottom right,#ffbfa2 3%,32%,#a9d6ea 73%);
+ --lp-day-ink:#173951;
+ --lp-add:linear-gradient(113deg,#286da6 0%,#1e5588 68%,#19466f 100%);
+ color-scheme:light
+}
+.blue.night{
+ --bg:#171a21;--side:#11141b;--text:#f2f4fb;--muted:#a6b0c1;--line:#303744;--hover:#252b36;
+ --accent:#95c7ed;--primary:#225e90;--select:#203b54;--mist:#192f45;
+ --hot:#ffae98;--focus:#11406a;--slotInk:#b1bfcc;--edge:#45505d;
+ --apricotText:var(--peach);--blush:color-mix(in srgb,var(--peach) 13%,var(--bg));
+ --lp-switch-ink:#eef6ff;
+ --lp-switch-start:color-mix(in srgb,var(--peach) 52%,var(--side));
+ --lp-current-end:#0f3862;
+ --lp-day-current:linear-gradient(to bottom right,#de8d71 1%,11%,#1d4b75 65%);
+ --lp-day-ink:#fff;
+ --lp-add:linear-gradient(113deg,#245e93,#1b4976 62%,#18395d);
+ color-scheme:dark
+}
+
+
+/* Для новой категории достаточно задать --tone от 0 до 5, можно дробное.
+   Запасные пары для браузеров без относительных цветов. */
+.blue .food{--tone:0;--lightTile:#ebf5f9;--darkTile:#183248}
+.blue .rest{--tone:1;--lightTile:#dfeef5;--darkTile:#1c3953}
+.blue .family{--tone:2;--lightTile:#d2e8f1;--darkTile:#1f415e}
+.blue .home{--tone:3;--lightTile:#c5e1ed;--darkTile:#234868}
+.blue .move{--tone:4;--lightTile:#b8dbe9;--darkTile:#265073}
+.blue .work{--tone:5;--lightTile:#acd4e4;--darkTile:#2a577e}
+.blue :is(.food,.rest,.family,.home,.move,.personal,.work,.tone){
+ --tile:var(--lightTile,var(--ice));--onTile:#1b4255;
+ --lp-past-tile:color-mix(in srgb,var(--tile) 35%,var(--bg));
+ --pale:color-mix(in srgb,var(--tile) 72%,var(--bg));--ink:var(--onTile);--color:#497b90;
+}
+.blue.night :is(.food,.rest,.family,.home,.move,.personal,.work,.tone){
+ --tile:var(--darkTile,#1f415e);--onTile:#d7eaf3;--color:#82afd5;
+}
+@supports (color:hsl(from #bdddea h s l)){
+ .blue :is(.food,.rest,.family,.home,.move,.personal,.work,.tone){
+  /* Середина светлой шкалы остаётся на l + 3.75. */
+  --tile:hsl(from var(--ice) h s calc(l + 3.75 + (2.5 - var(--tone, 2)) * 3.3));
+  --color:hsl(from var(--ice) h 36 calc(48 - var(--tone, 2) * 2));
+ }
+ .blue.night :is(.food,.rest,.family,.home,.move,.personal,.work,.tone){
+  /* Чистый синий из #164C7A. Центр подогнан под прежнюю светлоту, шаг увеличен. */
+  --tile:hsl(from var(--ocean) h 50 calc(25.85 + (var(--tone, 2) - 2.5) * 2.8));
+  --color:hsl(from var(--ocean) h 50 calc(63.807 + var(--tone, 2) * 1.815));
+ }
+}
+
+/* Day, week and their legend share one ramp. Other views keep their own scale. */
+.blue :is(.lp-calendar,.lp-legend){--calendar-peak:color-mix(in srgb,var(--ice) 75%,var(--blue))}
+.blue.night :is(.lp-calendar,.lp-legend){--calendar-peak:color-mix(in srgb,var(--ocean) 56%,var(--blue))}
+.blue :is(.lp-calendar,.lp-legend) .rest{--calendar-weight:8%}
+.blue :is(.lp-calendar,.lp-legend) .food{--calendar-weight:18%}
+.blue :is(.lp-calendar,.lp-legend) .move{--calendar-weight:30%}
+.blue :is(.lp-calendar,.lp-legend) .home{--calendar-weight:38%}
+.blue :is(.lp-calendar,.lp-legend) .family{--calendar-weight:51%}
+.blue :is(.lp-calendar,.lp-legend) .personal{--calendar-weight:74%;--tone:3.5}
+.blue :is(.lp-calendar,.lp-legend) .work{--calendar-weight:100%}
+.blue :is(.lp-calendar,.lp-legend) :is(.rest,.food,.move,.home,.family,.personal,.work){
+ --tile:color-mix(in srgb,var(--calendar-peak) var(--calendar-weight),var(--bg));
+}
+.blue .lp-calendar :is(.rest,.food,.move,.home){
+ --onTile:color-mix(in srgb,var(--text) 36%,var(--muted));
+}
