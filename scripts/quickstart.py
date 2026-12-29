@@ -57,8 +57,10 @@ def build(commit, tag):
                         or not (member.isfile() or member.isdir())):
                     sys.exit("Unexpected path or file type in the source archive.")
                 archive.extract(member, context, set_attrs=False)
-                if member.isfile():
-                    (Path(context) / member.name).chmod(member.mode & 0o777)
+                # The application runs under the host UID. Keep only the public
+                # source tree readable by that UID inside the compiled image.
+                mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
+                (Path(context) / member.name).chmod(mode)
         run("docker", "build", "--provenance=false", "-t", tag, context)
     return output("docker", "image", "inspect", "-f", "{{.Id}}", tag)
 
