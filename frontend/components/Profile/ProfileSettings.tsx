@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { getLocalesPath, getApiPath } from '../../config/paths';
 import { useStore } from '../../store/useStore';
+import { profileTheme } from '../../hooks/useAppearance';
 import { getCsrfToken } from '../../utils/csrfService';
 import {
     UserIcon,
@@ -408,16 +409,12 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                 }
 
                 const data = await response.json();
+                const theme = profileTheme(data, isDarkMode ? 'dark' : 'light');
                 setProfile(data);
                 setFormData({
                     name: data.name || '',
                     surname: data.surname || '',
-                    appearance: (data.ui_settings?.appearance?.theme ??
-                        data.appearance ??
-                        (isDarkMode ? 'dark' : 'light')) as
-                        | 'light'
-                        | 'dark'
-                        | 'system',
+                    appearance: theme,
                     language: data.language || 'en',
                     timezone: data.timezone || 'UTC',
                     first_day_of_week:
@@ -429,12 +426,8 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                     ui_settings: {
                         ...(data.ui_settings || {}),
                         appearance: {
-                            theme: (data.ui_settings?.appearance?.theme ??
-                                data.appearance ??
-                                (isDarkMode ? 'dark' : 'light')) as
-                                | 'light'
-                                | 'dark'
-                                | 'system',
+                            ...data.ui_settings?.appearance,
+                            theme,
                             showTaskContextMenu:
                                 data.ui_settings?.appearance
                                     ?.showTaskContextMenu ?? false,
@@ -454,20 +447,6 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({
     }, []);
 
     useEffect(() => {}, [updateKey, i18n.language]);
-
-    useEffect(() => {
-        setFormData((prev) => ({
-            ...prev,
-            appearance: isDarkMode ? 'dark' : 'light',
-            ui_settings: {
-                ...(prev.ui_settings || {}),
-                appearance: {
-                    ...(prev.ui_settings?.appearance || {}),
-                    theme: isDarkMode ? 'dark' : 'light',
-                },
-            },
-        }));
-    }, [isDarkMode]);
 
     useEffect(() => {
         const handleLanguageChanged = () => {
@@ -711,11 +690,11 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({
             }
 
             setProfile(updatedProfile);
+            const theme = profileTheme(updatedProfile, formData.appearance);
 
             setFormData((prev) => ({
                 ...prev,
-                appearance:
-                    updatedProfile.appearance || prev.appearance || 'light',
+                appearance: theme,
                 language: updatedProfile.language || prev.language || 'en',
                 timezone: updatedProfile.timezone || prev.timezone || 'UTC',
                 avatar_image:
@@ -732,14 +711,16 @@ const ProfileSettings: React.FC<ProfileSettingsProps> = ({
                     appearance: {
                         ...(prev.ui_settings?.appearance || {}),
                         ...(updatedProfile.ui_settings?.appearance || {}),
+                        theme,
                     },
                 },
             }));
 
-            if (setAppearance && updatedProfile.appearance) {
-                setAppearance(updatedProfile.appearance);
+            if (setAppearance) {
+                setAppearance(theme);
             } else if (
-                updatedProfile.appearance !== (isDarkMode ? 'dark' : 'light') &&
+                theme !== 'system' &&
+                theme !== (isDarkMode ? 'dark' : 'light') &&
                 toggleDarkMode
             ) {
                 toggleDarkMode();

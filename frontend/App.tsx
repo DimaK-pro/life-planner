@@ -42,6 +42,7 @@ import PersonDetails from './components/People/PersonDetails';
 import DisabledNativeSubsystem from './components/Planner/DisabledNativeSubsystem';
 import { setCurrentUser as setUserInStorage } from './utils/userUtils';
 import { getApiPath, getLocalesPath } from './config/paths';
+import { profileTheme, useAppearance } from './hooks/useAppearance';
 import { useStore } from './store/useStore';
 import { invalidateProfileCache } from './utils/profileService';
 import { notifySwSession, notifySwClearCache } from './utils/swUtils';
@@ -52,6 +53,7 @@ const App: React.FC = () => {
     const { i18n } = useTranslation();
     const [currentUser, setCurrentUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
+    const { isDarkMode, toggleDarkMode, setAppearance } = useAppearance();
 
     if (!i18n.isInitialized) {
         return <LoadingScreen />;
@@ -78,6 +80,7 @@ const App: React.FC = () => {
 
             const data = await response.json();
             if (data.user) {
+                setAppearance(profileTheme(data.user));
                 setCurrentUser(data.user);
                 setUserInStorage(data.user);
                 notifySwSession(data.user.id);
@@ -135,6 +138,8 @@ const App: React.FC = () => {
             const user = event.detail;
             setCurrentUser(user);
             setUserInStorage(user);
+            // Password login returns only the legacy colour. Load the complete preferences.
+            if (user) void fetchCurrentUser();
         };
 
         window.addEventListener(
@@ -174,50 +179,6 @@ const App: React.FC = () => {
                 });
         }
     }, [i18n.isInitialized]);
-
-    const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-        const storedPreference = localStorage.getItem('isDarkMode');
-        return storedPreference !== null
-            ? storedPreference === 'true'
-            : window.matchMedia('(prefers-color-scheme: dark)').matches;
-    });
-
-    const toggleDarkMode = () => {
-        const newValue = !isDarkMode;
-        setIsDarkMode(newValue);
-        localStorage.setItem('isDarkMode', JSON.stringify(newValue));
-    };
-
-    const setAppearance = (theme: 'light' | 'dark' | 'system') => {
-        if (theme === 'system') {
-            localStorage.removeItem('isDarkMode');
-            setIsDarkMode(
-                window.matchMedia('(prefers-color-scheme: dark)').matches
-            );
-        } else {
-            const isDark = theme === 'dark';
-            setIsDarkMode(isDark);
-            localStorage.setItem('isDarkMode', JSON.stringify(isDark));
-        }
-    };
-
-    useEffect(() => {
-        const updateTheme = () => {
-            document.documentElement.classList.toggle('dark', isDarkMode);
-            document.body.classList.add('blue');
-            document.body.classList.toggle('night', isDarkMode);
-        };
-        updateTheme();
-
-        const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-        const mediaListener = (e: MediaQueryListEvent) => {
-            if (!localStorage.getItem('isDarkMode')) {
-                setIsDarkMode(e.matches);
-            }
-        };
-        mediaQuery.addEventListener('change', mediaListener);
-        return () => mediaQuery.removeEventListener('change', mediaListener);
-    }, [isDarkMode]);
 
     const LoadingComponent = () => (
         <div className="flex items-center justify-center h-screen bg-gray-100 dark:bg-gray-900">

@@ -121,3 +121,56 @@ it('sends just the timer toggle among features and keeps unrelated preferences o
     expect(body).not.toHaveProperty('notification_preferences');
     expect(body).not.toHaveProperty('ui_settings.life_planner');
 });
+
+it.each(['light', 'dark'])(
+    'keeps System after saving with legacy appearance %s and when the OS changes',
+    async (legacy) => {
+        const setAppearance = jest.fn();
+        const settings = (dark: boolean) => (
+            <MemoryRouter initialEntries={['/profile?section=appearance']}>
+                <ProfileSettings
+                    currentUser={{ uid: 'owner', email: 'owner@example.test' }}
+                    isDarkMode={dark}
+                    setAppearance={setAppearance}
+                />
+            </MemoryRouter>
+        );
+        let theme = legacy;
+        mockFetch.mockImplementation(async (_url, options) => {
+            if (options)
+                theme = JSON.parse(options.body).ui_settings.appearance.theme;
+            return {
+                ok: true,
+                json: async () => ({
+                    uid: 'owner',
+                    language: 'en',
+                    timezone: 'UTC',
+                    appearance: legacy,
+                    ui_settings: {
+                        appearance: { theme, showTaskContextMenu: true },
+                    },
+                }),
+            };
+        });
+        const view = render(settings(legacy === 'dark'));
+        const system = await screen.findByRole('button', { name: 'System' });
+        fireEvent.click(system);
+        fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+        await waitFor(() => expect(setAppearance).toHaveBeenCalled());
+        const body = JSON.parse(mockFetch.mock.calls[1][1].body);
+        expect(body).not.toHaveProperty('appearance');
+        expect(body.ui_settings.appearance).toEqual({
+            theme: 'system',
+            showTaskContextMenu: true,
+        });
+        expect(setAppearance).toHaveBeenLastCalledWith('system');
+        expect(system).toHaveAttribute('aria-pressed', 'true');
+        view.rerender(settings(legacy !== 'dark'));
+        expect(system).toHaveAttribute('aria-pressed', 'true');
+        view.unmount();
+        render(settings(legacy !== 'dark'));
+        expect(
+            await screen.findByRole('button', { name: 'System' })
+        ).toHaveAttribute('aria-pressed', 'true');
+    }
+);
