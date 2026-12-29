@@ -61,12 +61,14 @@ def build(commit, tag):
                 # source tree readable by that UID inside the compiled image.
                 mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
                 (Path(context) / member.name).chmod(mode)
-        run("docker", "build", "--provenance=false", "-t", tag, context)
+        # Some Linux Docker installations have Compose without the Buildx plugin.
+        flags = ["--provenance=false"] if "--provenance" in output("docker", "build", "--help") else []
+        run("docker", "build", *flags, "-t", tag, context)
     return output("docker", "image", "inspect", "-f", "{{.Id}}", tag)
 
 
 def bootstrap(root, port, commit, image, tag, password):
-    """Match the bootstrap generation in scripts/life-planner/build-local-release.sh."""
+    """Create a fresh local generation with a private runtime directory."""
     root.mkdir(mode=0o700, parents=True, exist_ok=False)
     isolation = ["docker", "run", "--rm", "--network", "none", "--user", USER]
     run(*isolation, "-i", "-v", f"{root}:/operations", "--entrypoint", "python3",
