@@ -5,6 +5,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {
     createPushProvider,
+    requestOnce,
 } = require('../../../../../modules/planner/push/provider');
 
 test('deterministic sink is test-only and stores no subscription secret', async () => {
@@ -261,6 +262,70 @@ test('real ClientRequest/IncomingMessage completes once and a stalled socket tim
         });
         expect(requests).toBe(2);
     } finally {
+        await new Promise((resolve) => server.close(resolve));
+    }
+});
+
+test.each([201, 410])(
+    'settles HTTP %i once when Node detaches the response socket before end',
+    async (statusCode) => {
+        const httpsRequest = requestHarness(statusCode, { autoEnd: false });
+        const details = {
+            endpoint: 'https://push.example.test/x',
+            method: 'POST',
+            headers: {},
+            body: Buffer.alloc(0),
+        };
+        const pending = requestOnce({
+            details,
+            httpsRequest,
+            address: '93.184.216.34',
+        });
+        const request = httpsRequest.mock.results[0].value;
+        const response = request.response;
+        // At end, IncomingMessage can have already returned its socket to the agent.
+        response.socket = null;
+        response.setTimeout = http.IncomingMessage.prototype.setTimeout;
+        expect(() => response.emit('end')).not.toThrow();
+        response.emit('close');
+        request.emit('error', new Error('late request error'));
+        await expect(pending).resolves.toEqual({ statusCode });
+        expect(httpsRequest).toHaveBeenCalledTimes(1);
+    }
+);
+
+test('a real keep-alive response completes without retrying when the socket returns to its pool', async () => {
+    let count = 0;
+    const server = http.createServer((_req, res) => {
+        count++;
+        res.writeHead(201, { 'Content-Length': '0' });
+        res.end();
+    });
+    const agent = new http.Agent({ keepAlive: true });
+    await new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(0, '127.0.0.1', resolve);
+    });
+    try {
+        const { port } = server.address();
+        const result = await requestOnce({
+            details: {
+                endpoint: 'https://push.example.test/x',
+                method: 'POST',
+                headers: {},
+                body: Buffer.alloc(0),
+            },
+            address: '127.0.0.1',
+            httpsRequest: (_url, options, done) =>
+                http.request(
+                    { ...options, agent, hostname: '127.0.0.1', port },
+                    done
+                ),
+        });
+        expect(result).toEqual({ statusCode: 201 });
+        expect(count).toBe(1);
+    } finally {
+        agent.destroy();
         await new Promise((resolve) => server.close(resolve));
     }
 });

@@ -21,7 +21,9 @@ function requestOnce({ details, address, httpsRequest, timeoutMs = 10000 }) {
         const absorbLateError = () => undefined;
         const cleanup = () => {
             request?.setTimeout(0);
-            response?.setTimeout(0);
+            // Node can detach IncomingMessage.socket before our 'end' listener.
+            // IncomingMessage.setTimeout then dereferences a null socket.
+            if (response?.socket) response.setTimeout(0);
             request?.removeListener('error', onRequestError);
             response?.removeListener('error', onResponseError);
             response?.removeListener('end', onResponseEnd);
