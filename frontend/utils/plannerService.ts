@@ -129,6 +129,7 @@ export type PlannerOperation =
           end_at: string;
           lock_policy: 'flexible' | 'protected' | 'locked';
           notification_mode?: 'default' | 'muted';
+          notification_lead_minutes?: number;
           occurrence_local_date?: string;
           expected_absent: true;
       }
@@ -138,6 +139,7 @@ export type PlannerOperation =
           expected_version: number;
           start_at: string;
           end_at: string;
+          notification_lead_minutes?: number;
       }
     | {
           type: 'block_cancel' | 'block_restore';
@@ -155,6 +157,7 @@ export type PlannerOperation =
           uid: string;
           expected_version: number;
           notification_mode: 'default' | 'muted';
+          notification_lead_minutes?: number;
       }
     | {
           type: 'block_lock_change';

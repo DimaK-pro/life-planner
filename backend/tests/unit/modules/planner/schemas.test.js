@@ -1150,6 +1150,83 @@ test.each(['constructor', 'toString', '__proto__'])(
     }
 );
 
+describe('per-block reminder lead', () => {
+    const actor = { actorKind: 'hermes', ownerTimeZone: 'Europe/Moscow' };
+    const target = { uid: indexedUid(230), expected_version: 1 };
+    const time = {
+        start_at: '2026-09-02T08:00:00.000Z',
+        end_at: '2026-09-02T08:30:00.000Z',
+    };
+    const create = {
+        type: 'block_create',
+        uid: target.uid,
+        task_uid: taskUid,
+        kind: 'task',
+        lock_policy: 'flexible',
+        expected_absent: true,
+        ...time,
+    };
+    const notify = {
+        type: 'block_notification',
+        ...target,
+        notification_mode: 'default',
+    };
+
+    test.each([
+        [create, 1440],
+        [{ type: 'block_move', ...target, ...time }, 120],
+        [{ type: 'block_resize', ...target, ...time }, 1],
+        [notify, 525600],
+    ])('accepts an explicit lead on %j and preserves omission', (op, lead) => {
+        const schema = schemas.operationJsonSchema(op.type);
+        expect(schema.properties.notification_lead_minutes).toMatchObject({
+            type: 'integer',
+            minimum: 1,
+            maximum: 525600,
+        });
+        expect(schema.required).not.toContain('notification_lead_minutes');
+        const legacy = normalizeOperation(op, actor);
+        expect(legacy).not.toHaveProperty('notification_lead_minutes');
+        expect(
+            normalizeOperation(
+                { ...op, notification_lead_minutes: lead },
+                actor
+            )
+        ).toEqual({ ...legacy, notification_lead_minutes: lead });
+    });
+
+    test.each([0, -1, 525601, 1.5, '120', null, false])(
+        'rejects invalid lead %p',
+        (lead) => {
+            expectPlannerError(
+                () =>
+                    normalizeOperation(
+                        { ...notify, notification_lead_minutes: lead },
+                        actor
+                    ),
+                422,
+                'INVALID_FIELD'
+            );
+        }
+    );
+
+    test.each([create, notify])('rejects a muted lead on $type', (op) => {
+        expectPlannerError(
+            () =>
+                normalizeOperation(
+                    {
+                        ...op,
+                        notification_mode: 'muted',
+                        notification_lead_minutes: 120,
+                    },
+                    actor
+                ),
+            422,
+            'INVALID_FIELD'
+        );
+    });
+});
+
 test('block_create defaults notification_mode only when the field is omitted', () => {
     const operation = {
         type: 'block_create',
@@ -1707,6 +1784,7 @@ test.each([
 test.each([
     ['block_outcome', 'lock_policy', 'flexible'],
     ['block_outcome', 'manual_unlock_confirmed', true],
+    ['block_outcome', 'notification_lead_minutes', 60],
     ['block_notification', 'lock_policy', 'flexible'],
     ['block_notification', 'manual_unlock_confirmed', true],
 ])('rejects %s.%s as an unknown field', (type, field, value) => {

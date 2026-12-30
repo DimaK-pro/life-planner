@@ -77,7 +77,7 @@ afterEach(() => {
     else process.env.LIFE_PLANNER_TEST_NOW = originalPin;
 });
 
-async function createBlockThroughPlanner() {
+async function createBlockThroughPlanner(overrides = {}) {
     const context = await getPlannerContext({
         actor,
         from: '2026-09-07',
@@ -111,6 +111,7 @@ async function createBlockThroughPlanner() {
                 lock_policy: 'flexible',
                 notification_mode: 'default',
                 expected_absent: true,
+                ...overrides,
             },
         ],
     };
@@ -157,8 +158,45 @@ const reminderNotifications = () =>
         where: { user_id: owner.id, type: 'reminder' },
     });
 
+test.each([120, 1440, 2880])(
+    'sends a %i minute advance push once and skips the default tick',
+    async (minutes) => {
+        const start = '2026-09-10T16:00:00.000Z';
+        const row = await createBlockThroughPlanner({
+            start_at: start,
+            end_at: '2026-09-10T17:00:00.000Z',
+            notification_lead_minutes: minutes,
+        });
+        const due = Date.parse(start) - minutes * 60000;
+        expect(row.reminder_due_at.getTime()).toBe(due);
+        for (const [at, attempted] of [
+            [due - 1, 0],
+            [due, 1],
+            [due + 1000, 0],
+            [Date.parse(start) - 600000, 0],
+        ]) {
+            process.env.LIFE_PLANNER_TEST_NOW = new Date(at).toISOString();
+            expect(await tick()).toEqual({ attempted });
+        }
+        expect(deliveries).toHaveLength(1);
+        expect(deliveries[0].local_start).toBe('2026-09-10T19:00:00+03:00');
+        expect(await reminderNotifications()).toHaveLength(1);
+    }
+);
+
+test('past requested reminder fails before writing either the task or the block', async () => {
+    await expect(
+        createBlockThroughPlanner({ notification_lead_minutes: 120 })
+    ).rejects.toMatchObject({ code: 'NOTIFICATION_TIME_PASSED' });
+    expect(await ScheduleBlock.count()).toBe(0);
+    expect(await Task.count()).toBe(0);
+});
+
 test('legacy bell titles resolve for their owner only without changing history', async () => {
-    const { enrichPastReminders, reminderTitle } = require('../../../modules/planner/reminders/reminderText');
+    const {
+        enrichPastReminders,
+        reminderTitle,
+    } = require('../../../modules/planner/reminders/reminderText');
     await createBlockThroughPlanner();
     await tick();
     const [notice] = await reminderNotifications();

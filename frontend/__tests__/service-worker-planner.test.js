@@ -357,7 +357,7 @@ test('final worker registers exactly one fetch and activate path plus push/click
     ).toHaveLength(1);
 });
 
-test('closed push payload is visible and invalid payload is inert', async () => {
+test('ordinary push only shows the title and start time, and invalid payload is inert', async () => {
     const harness = loadWorker();
     const uid = '00000000-0000-4000-8000-0000000000f5';
     const payload = {
@@ -368,11 +368,18 @@ test('closed push payload is visible and invalid payload is inert', async () => 
         reminder_for_start_at: '2026-09-01T09:00:00+03:00',
     };
 
-    await dispatchPush(harness.listeners.get('push'), payload);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(
+        Date.parse('2026-09-01T05:50:00Z')
+    );
+    try {
+        await dispatchPush(harness.listeners.get('push'), payload);
+    } finally {
+        now.mockRestore();
+    }
     expect(harness.shownNotifications).toEqual([
         {
             title: 'Focus',
-            body: '09:00 · 01.09.2026',
+            body: '09:00',
             tag: `life-planner:${uid}:2026-09-01T09:00:00+03:00`,
             data: { deep_link: `/calendar?block=${uid}` },
         },
@@ -382,6 +389,39 @@ test('closed push payload is visible and invalid payload is inert', async () => 
         secret: 'forbidden',
     });
     expect(harness.shownNotifications).toHaveLength(1);
+});
+
+test.each([
+    ['2026-12-30T14:00:00Z', '2026-12-30T19:00:00+03:00', 'Через 2 часа в 19:00'],
+    ['2026-12-30T14:03:20Z', '2026-12-30T19:00:00+03:00', 'Через 2 часа в 19:00'],
+    ['2026-12-30T14:30:00Z', '2026-12-30T19:00:00+03:00', 'Через 1 ч 30 мин в 19:00'],
+    ['2026-12-30T15:39:00Z', '2026-12-30T19:00:00+03:00', 'Через 21 минуту в 19:00'],
+    ['2026-12-30T16:00:00Z', '2026-12-31T19:00:00+03:00', 'Завтра в 19:00'],
+    ['2026-12-30T20:55:00Z', '2026-12-30T21:05:00Z', '21:05'],
+    ['2026-12-30T20:55:00Z', '2026-12-31T00:05:00+03:00', 'Завтра в 00:05'],
+    ['2026-12-31T03:30:00Z', '2026-12-31T00:30:00-04:00', 'Завтра в 00:30'],
+    ['2026-12-31T16:00:00Z', '2027-01-02T19:00:00+03:00', 'Через 2 дня в 19:00'],
+    ['2026-12-31T16:00:00Z', '2027-01-05T19:00:00+03:00', 'Через 5 дней в 19:00'],
+    ['2026-12-31T16:02:00Z', '2026-12-31T19:00:00+03:00', '19:00'],
+    ['2026-12-30T14:00:00Z', '2026-12-30T19:00:00+03:00', 'In 2 hours at 19:00', 'en-US'],
+])('push received at %s for %s shows %s', async (received, start, body, language = 'ru-RU') => {
+    const harness = loadWorker();
+    harness.self.navigator = { language };
+    const uid = '00000000-0000-4000-8000-0000000000f5';
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.parse(received));
+    try {
+        await dispatchPush(harness.listeners.get('push'), {
+            block_uid: uid,
+            title: 'Focus',
+            local_start: start,
+            deep_link: `/calendar?block=${uid}`,
+            reminder_for_start_at: new Date(start).toISOString(),
+        });
+        expect(harness.shownNotifications).toHaveLength(1);
+        expect(harness.shownNotifications[0]).toMatchObject({ title: 'Focus', body });
+    } finally {
+        now.mockRestore();
+    }
 });
 
 test('notificationclick still navigates exactly once when native client focus is denied', async () => {

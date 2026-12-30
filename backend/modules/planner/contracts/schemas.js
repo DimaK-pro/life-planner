@@ -524,6 +524,9 @@ function normalizeOperationCore(
     }
 
     const normalized = { type: source.type };
+    if (Object.hasOwn(source, 'notification_lead_minutes')) {
+        normalized.notification_lead_minutes = source.notification_lead_minutes;
+    }
 
     if (source.type === 'task_create') {
         normalized.uid = uuid(source.uid, 'uid');
@@ -732,7 +735,10 @@ function normalizeOperationWithPolicy(
             throw new PlannerError(401, 'INVALID_ACTOR');
         const normalized = { ...source };
         if (source.type === 'occurrence_complete')
-            parseContextLocalDate(source.occurrence_local_date, 'occurrence_local_date');
+            parseContextLocalDate(
+                source.occurrence_local_date,
+                'occurrence_local_date'
+            );
         for (const field of ['name', 'title'])
             optional(source, normalized, field, normalizeNameOrTitle);
         for (const field of ['description', 'why', 'color'])

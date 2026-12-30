@@ -26,6 +26,8 @@ export interface ScheduleBlock {
     state: ScheduleBlockState;
     lock_policy: ScheduleBlockLockPolicy;
     notification_mode: 'default' | 'muted';
+    notification_lead_minutes?: number | null;
+    notification_at?: string | null;
     outcome: ScheduleBlockOutcome;
     version: number;
 }

@@ -146,6 +146,85 @@ test('real SDK owns a read transaction and exposes exactly the ready owner conte
     ).toBeNull();
 });
 
+test('MCP schedules, moves and replaces one advance notification, with verified replay', async () => {
+    const { randomUUID } = require('node:crypto');
+    const { createPlannerTask } = require('../../helpers/plannerTestUtils');
+    const task = await createPlannerTask(owner, { uid: randomUUID() });
+    const uid = randomUUID();
+    const pin = process.env.LIFE_PLANNER_TEST_NOW;
+    process.env.LIFE_PLANNER_TEST_NOW = '2026-09-01T04:00:00.000Z';
+    const change = async (op, lead, due) => {
+        const prepared = await previewOperation({ ...op, uid }, randomUUID());
+        const apply = {
+            name: 'apply_planner_changes',
+            arguments: applyEnvelope(prepared, randomUUID()),
+        };
+        const applied = await client.callTool(apply);
+        expect(applied.isError).not.toBe(true);
+        expect(toolValue(await client.callTool(apply))).toEqual(
+            toolValue(applied)
+        );
+        const { blocks } = await readContext();
+        expect(blocks).toHaveLength(1);
+        expect(blocks[0]).toMatchObject({
+            uid,
+            notification_lead_minutes: lead,
+            notification_at: due,
+        });
+        return blocks[0].version;
+    };
+    try {
+        let version = await change(
+            {
+                type: 'block_create',
+                task_uid: task.uid,
+                expected_absent: true,
+                kind: 'fixed_event',
+                lock_policy: 'flexible',
+                start_at: '2026-09-05T16:00:00.000Z',
+                end_at: '2026-09-05T17:00:00.000Z',
+                notification_lead_minutes: 120,
+            },
+            120,
+            '2026-09-05T14:00:00.000Z'
+        );
+        version = await change(
+            {
+                type: 'block_move',
+                expected_version: version,
+                start_at: '2026-09-06T16:00:00.000Z',
+                end_at: '2026-09-06T17:00:00.000Z',
+            },
+            120,
+            '2026-09-06T14:00:00.000Z'
+        );
+        version = await change(
+            {
+                type: 'block_notification',
+                expected_version: version,
+                notification_mode: 'default',
+                notification_lead_minutes: 1440,
+            },
+            1440,
+            '2026-09-05T16:00:00.000Z'
+        );
+        await change(
+            {
+                type: 'block_resize',
+                expected_version: version,
+                start_at: '2026-09-06T16:00:00.000Z',
+                end_at: '2026-09-06T16:30:00.000Z',
+                notification_lead_minutes: 2880,
+            },
+            2880,
+            '2026-09-04T16:00:00.000Z'
+        );
+    } finally {
+        if (pin === undefined) delete process.env.LIFE_PLANNER_TEST_NOW;
+        else process.env.LIFE_PLANNER_TEST_NOW = pin;
+    }
+});
+
 test('MCP closes one reminder date idempotently and keeps the recurring task open', async () => {
     const { randomUUID } = require('node:crypto');
     const { Tag, RecurringCompletion } = require('../../../models');

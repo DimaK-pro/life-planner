@@ -136,7 +136,13 @@ test('rejects overlapping rhythm and invalid calendar dates', () => {
 });
 
 test('publishes one recursively closed schema from the runtime registry', () => {
-    expect(OPERATION_TYPES).toHaveLength(19);
+    expect(OPERATION_TYPES).toHaveLength(21);
+    expect(OPERATION_TYPES).toEqual(
+        expect.arrayContaining(['occurrence_complete', 'inbox_capture'])
+    );
+    for (const type of OPERATION_TYPES) {
+        expect(operationJsonSchema(type).additionalProperties).toBe(false);
+    }
     const contract = getOperationContract('day_constraints');
     const schema = operationJsonSchema('day_constraints');
     expect(schema.additionalProperties).toBe(false);

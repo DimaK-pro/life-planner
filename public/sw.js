@@ -314,6 +314,46 @@ self.addEventListener('sync', (event) => {
     }
 });
 
+function reminderBody(localStart) {
+    const time = localStart.slice(11, 16);
+    const start = Date.parse(localStart);
+    const now = Date.now();
+    const minute = 60000;
+    const day = 1440 * minute;
+
+    // Compare calendar dates in the planner's clock, even when travelling.
+    // When the device matches the event zone, account for a DST change too.
+    const wallTime = Date.parse(localStart.replace(/[+-]\d\d:\d\d$/, 'Z'));
+    const offset = wallTime - start;
+    const nowOffset =
+        -new Date(start).getTimezoneOffset() * minute === offset
+            ? -new Date(now).getTimezoneOffset() * minute
+            : offset;
+    const days = Math.floor(wallTime / day) - Math.floor((now + nowOffset) / day);
+    let remaining = Math.ceil((start - now) / minute);
+    if (days <= 0 && remaining <= 10) return time;
+
+    const ru = /^ru\b/i.test(self.navigator?.language || 'ru');
+    const relative = new Intl.RelativeTimeFormat(ru ? 'ru' : 'en', {
+        numeric: days === 1 ? 'auto' : 'always',
+    });
+    let when;
+    if (days > 0) {
+        when = relative.format(days, 'day');
+    } else {
+        // A short delivery delay should not turn two hours into 1 h 58 min.
+        if (remaining % 60 >= 55) remaining += 60 - (remaining % 60);
+        const hours = Math.floor(remaining / 60);
+        const minutes = remaining % 60;
+        if (!hours) when = relative.format(minutes, 'minute');
+        else if (!minutes) when = relative.format(hours, 'hour');
+        else when = ru
+            ? `через ${hours} ч ${minutes} мин`
+            : `in ${hours} h ${minutes} min`;
+    }
+    return when[0].toUpperCase() + when.slice(1) + (ru ? ' в ' : ' at ') + time;
+}
+
 self.addEventListener('push', (event) => {
     let payload;
     try {
@@ -356,8 +396,7 @@ self.addEventListener('push', (event) => {
         return;
     event.waitUntil(
         self.registration.showNotification(payload.title, {
-            body: payload.local_start.slice(11, 16) + ' · ' +
-                payload.local_start.slice(0, 10).split('-').reverse().join('.'),
+            body: reminderBody(payload.local_start),
             tag: `life-planner:${payload.block_uid}:${payload.reminder_for_start_at}`,
             data: { deep_link: payload.deep_link },
         })

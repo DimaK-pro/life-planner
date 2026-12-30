@@ -15,6 +15,7 @@ const {
 const { assertServiceActor } = require('../domain/actor');
 const { sha256Jcs, canonicalize } = require('../domain/canonical-json');
 const { PlannerError } = require('../domain/errors');
+const { storedLeadMinutes } = require('../domain/reminders');
 const { computeTaskEtag, computeAgreementEtag } = require('../domain/etag');
 const {
     normalizeSettingsAggregate,
@@ -96,6 +97,8 @@ const BLOCK_CONTEXT_KEYS = Object.freeze([
     'outcome',
     'lock_policy',
     'notification_mode',
+    'notification_lead_minutes',
+    'notification_at',
     'version',
 ]);
 const LOCAL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -386,6 +389,11 @@ function projectContextBlock(row, projectedTask) {
         outcome: row.outcome,
         lock_policy: row.lock_policy,
         notification_mode: row.notification_mode,
+        notification_lead_minutes: storedLeadMinutes(row),
+        notification_at:
+            row.reminder_due_at == null
+                ? null
+                : iso(row.reminder_due_at, invalidContextBlock),
         version: row.version,
     };
     if (

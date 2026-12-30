@@ -21,7 +21,10 @@ const {
     assertTaskSchedulingEligible,
 } = require('../domain/schedulingEligibility');
 const { assertBlockMutationAllowed } = require('../domain/locks');
-const { decideBlockReminder } = require('../domain/reminders');
+const {
+    decideBlockReminder,
+    operationLeadMinutes,
+} = require('../domain/reminders');
 const {
     normalizeOperation,
     normalizeBlockInterval,
@@ -380,12 +383,30 @@ function assertPreviewBoundary({
     assertActiveTransaction(transaction, 'INVALID_BLOCK_OPERATION');
 }
 
-function reminderPatch({ startAtMs, transactionNowMs, notificationMode }) {
+function reminderPatch({
+    startAtMs,
+    transactionNowMs,
+    notificationMode,
+    operation,
+    before,
+}) {
     const decision = decideBlockReminder({
         startAtMs,
         transactionNowMs,
         notificationMode,
+        leadMinutes: operationLeadMinutes(operation, before),
     });
+    if (
+        operation.notification_lead_minutes != null &&
+        decision.reminderStatus !== 'pending'
+    ) {
+        throw new PlannerError(
+            422,
+            notificationMode === 'muted'
+                ? 'NOTIFICATION_MUTED'
+                : 'NOTIFICATION_TIME_PASSED'
+        );
+    }
     return {
         reminder_for_start_at:
             decision.reminderForStartAtMs === null
@@ -659,6 +680,7 @@ async function previewCreate({
             startAtMs: Date.parse(interval.startAt),
             transactionNowMs,
             notificationMode,
+            operation,
         }),
         cancelled_at: null,
     };
@@ -770,6 +792,11 @@ async function previewBlockOperation({
         operation: operation.type,
     });
     const before = blockBefore(block);
+    if (
+        operation.notification_lead_minutes != null &&
+        before.state === 'cancelled'
+    )
+        throw new PlannerError(422, 'BLOCK_CANCELLED');
     let after;
     let interval = null;
     if (operation.type === 'block_move' || operation.type === 'block_resize') {
@@ -785,6 +812,8 @@ async function previewBlockOperation({
                 startAtMs: Date.parse(interval.startAt),
                 transactionNowMs,
                 notificationMode: block.notification_mode,
+                operation,
+                before,
             }),
         };
     } else if (operation.type === 'block_cancel') {
@@ -803,6 +832,8 @@ async function previewBlockOperation({
                 startAtMs: Date.parse(interval.startAt),
                 transactionNowMs,
                 notificationMode: block.notification_mode,
+                operation,
+                before,
             }),
         };
     } else if (operation.type === 'block_outcome') {
@@ -816,6 +847,8 @@ async function previewBlockOperation({
                       startAtMs: Date.parse(before.start_at),
                       transactionNowMs,
                       notificationMode: operation.notification_mode,
+                      operation,
+                      before,
                   })),
         };
     } else if (operation.type === 'block_lock_change') {

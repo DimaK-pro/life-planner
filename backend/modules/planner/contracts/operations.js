@@ -1,6 +1,7 @@
 'use strict';
 
 const { PlannerError } = require('../domain/errors');
+const { MAX_NOTIFICATION_LEAD_MINUTES } = require('../domain/notificationLead');
 
 const UUID = {
     type: 'string',
@@ -215,6 +216,13 @@ const F = Object.freeze({
     end_at: INSTANT,
     lock_policy: { enum: ['flexible', 'protected', 'locked'] },
     notification_mode: { enum: ['default', 'muted'] },
+    notification_lead_minutes: {
+        type: 'integer',
+        minimum: 1,
+        maximum: MAX_NOTIFICATION_LEAD_MINUTES,
+        description:
+            'Minutes before this block starts. Use 120 for two hours or 1440 for one day. Incompatible with muted notifications.',
+    },
     occurrence_local_date: DATE,
     outcome: { anyOf: [{ enum: ['done', 'not_done'] }, { type: 'null' }] },
     manual_unlock_confirmed: { const: true },
@@ -432,6 +440,7 @@ const RAW_OPERATION_DEFINITIONS = Object.freeze({
             'end_at',
             'lock_policy',
             'notification_mode',
+            'notification_lead_minutes',
             'occurrence_local_date',
             'expected_absent',
         ],
@@ -447,11 +456,25 @@ const RAW_OPERATION_DEFINITIONS = Object.freeze({
         ]
     ),
     block_move: define(
-        ['type', 'uid', 'expected_version', 'start_at', 'end_at'],
+        [
+            'type',
+            'uid',
+            'expected_version',
+            'start_at',
+            'end_at',
+            'notification_lead_minutes',
+        ],
         ['type', 'uid', 'expected_version', 'start_at', 'end_at']
     ),
     block_resize: define(
-        ['type', 'uid', 'expected_version', 'start_at', 'end_at'],
+        [
+            'type',
+            'uid',
+            'expected_version',
+            'start_at',
+            'end_at',
+            'notification_lead_minutes',
+        ],
         ['type', 'uid', 'expected_version', 'start_at', 'end_at']
     ),
     block_cancel: define(
@@ -467,7 +490,13 @@ const RAW_OPERATION_DEFINITIONS = Object.freeze({
         ['type', 'uid', 'expected_version', 'outcome']
     ),
     block_notification: define(
-        ['type', 'uid', 'expected_version', 'notification_mode'],
+        [
+            'type',
+            'uid',
+            'expected_version',
+            'notification_mode',
+            'notification_lead_minutes',
+        ],
         ['type', 'uid', 'expected_version', 'notification_mode']
     ),
     block_lock_change: define(
@@ -717,6 +746,13 @@ function validateOperationContract(operation, { actorKind }) {
             definition.jsonSchemaByKey[key],
             key
         );
+    if (
+        operation.notification_mode === 'muted' &&
+        Object.hasOwn(operation, 'notification_lead_minutes')
+    )
+        throw new PlannerError(422, 'INVALID_FIELD', {
+            field: 'notification_lead_minutes',
+        });
     const mutable = definition.allowedKeys.filter(
         (key) =>
             ![

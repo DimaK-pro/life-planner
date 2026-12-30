@@ -16,6 +16,10 @@ const canonicalJson = require('../domain/canonical-json');
 const { canonicalize } = canonicalJson;
 const { sha256Jcs } = canonicalJson;
 const { PlannerError } = require('../domain/errors');
+const {
+    storedLeadMinutes,
+    operationLeadMinutes,
+} = require('../domain/reminders');
 const { computeScopeEtag } = require('../domain/scopes');
 // Task 12 verifies the final scheduling import seam byte-for-byte.
 // prettier-ignore
@@ -1534,8 +1538,8 @@ function validReminderAfter(after, finalBlock) {
     }
     return (
         after.reminder_status === 'pending' &&
-        after.reminder_due_at ===
-            new Date(Date.parse(finalBlock.start_at) - 600000).toISOString()
+        isCanonicalInstant(after.reminder_due_at, { nullable: false }) &&
+        storedLeadMinutes(after) !== null
     );
 }
 
@@ -1944,6 +1948,17 @@ function assertPrimaryEffectMatchesOperation(effect, operation) {
     ) {
         invalidApplyReceipt();
     }
+    // A replay must match the requested offset, including inherited offsets
+    // on moves. A valid timestamp alone would allow a different reminder.
+    if (effect.after.reminder_status === 'pending') {
+        if (
+            storedLeadMinutes(effect.after) !==
+            operationLeadMinutes(operation, effect.before)
+        )
+            invalidApplyReceipt();
+    } else if (operation.notification_lead_minutes != null) {
+        invalidApplyReceipt();
+    }
     const fieldsByType = {
         block_create: [
             'task_uid',
@@ -2141,12 +2156,17 @@ function assertTerminalCorrelatesWithReceipt(effects, receiptSeal, ownerUid) {
                             operation.uid) === effect.uid
                 );
                 if (!match) invalidApplyReceipt();
-                if (effect.type === 'occurrence_complete' &&
+                if (
+                    effect.type === 'occurrence_complete' &&
                     (match.occurrence_local_date !== effect.after.local_date ||
-                     match.expected_revision !== effect.expected_revision))
+                        match.expected_revision !== effect.expected_revision)
+                )
                     invalidApplyReceipt();
-                if (effect.type === 'inbox_capture' &&
-                    (match.title !== effect.after.title || match.content !== effect.after.content))
+                if (
+                    effect.type === 'inbox_capture' &&
+                    (match.title !== effect.after.title ||
+                        match.content !== effect.after.content)
+                )
                     invalidApplyReceipt();
             }
             continue;
@@ -2359,7 +2379,12 @@ async function dispatchPlannerEffects({
         if (effect.type === 'scope_update') return 3;
         if (effect.type === 'task_create') return 4;
         if (effect.target_type === 'schedule_block') return 5;
-        if (['task', 'recurring_occurrence', 'inbox_item'].includes(effect.target_type)) return 6;
+        if (
+            ['task', 'recurring_occurrence', 'inbox_item'].includes(
+                effect.target_type
+            )
+        )
+            return 6;
         if (effect.type === 'scope_lifecycle') return 7;
         throw new PlannerError(422, 'UNKNOWN_OPERATION');
     };
