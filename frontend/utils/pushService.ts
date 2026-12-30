@@ -66,7 +66,8 @@ export async function readPlannerPushStatus(): Promise<PushServerStatus> {
 }
 
 export async function sendPlannerPushTest(
-    subscriptionSetEtag: string
+    subscriptionSetEtag: string,
+    title = 'Life Planner reminders are enabled'
 ): Promise<PushTestResult> {
     return json(
         await fetch(getApiPath('planner/push-test'), {
@@ -78,14 +79,12 @@ export async function sendPlannerPushTest(
                 'If-Match': subscriptionSetEtag,
                 'Idempotency-Key': uuid(),
             },
-            body: JSON.stringify({
-                title: 'Life Planner reminders are enabled',
-            }),
+            body: JSON.stringify({ title }),
         })
     );
 }
 
-function acceptedVisiblePushTest(
+export function acceptedVisiblePushTest(
     tested: PushTestResult
 ): tested is PushTestResult & {
     visible: { title: string; deep_link: string; local_start: string };
@@ -143,21 +142,19 @@ export async function reconcilePlannerPush(
     );
     if (!row) return null;
 
-    const tested = await sendPlannerPushTest(status.subscriptionSetEtag);
-    if (!acceptedVisiblePushTest(tested)) {
-        throw new Error('PUSH_TEST_NOT_ACCEPTED');
-    }
+    // Visiting settings only checks this device. A test sends to every
+    // subscription and must be initiated by the user.
     return {
         subscription: browser,
         uid: row.uid,
         version: row.version,
         subscriptionSetEtag: status.subscriptionSetEtag,
-        testEvidence: tested.visible,
     };
 }
 
 export async function enablePlannerPush(
-    registration: ServiceWorkerRegistration
+    registration: ServiceWorkerRegistration,
+    testTitle?: string
 ): Promise<PushEnableResult> {
     if (Notification.permission === 'denied') {
         throw new Error('PUSH_PERMISSION_DENIED');
@@ -223,7 +220,7 @@ export async function enablePlannerPush(
     }
 
     try {
-        const tested = await sendPlannerPushTest(subscriptionSetEtag);
+        const tested = await sendPlannerPushTest(subscriptionSetEtag, testTitle);
         if (!acceptedVisiblePushTest(tested)) {
             throw new Error('PUSH_TEST_NOT_ACCEPTED');
         }

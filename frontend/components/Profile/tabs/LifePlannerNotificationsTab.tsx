@@ -10,9 +10,11 @@ import {
 import React, { useEffect, useState } from 'react';
 import { BellAlertIcon } from '@heroicons/react/24/outline';
 import {
+    acceptedVisiblePushTest,
     disablePlannerPush,
     enablePlannerPush,
     reconcilePlannerPush,
+    sendPlannerPushTest,
     type PushEnableResult,
 } from '../../../utils/pushService';
 
@@ -121,8 +123,7 @@ export default function LifePlannerNotificationsTab({
               : 'Not enabled'
     );
     const [busy, setBusy] = useState(false);
-    const [evidence, setEvidence] =
-        useState<PushEnableResult['testEvidence']>(undefined);
+    const [checking, setChecking] = useState(false);
 
     useEffect(() => {
         if (
@@ -133,6 +134,9 @@ export default function LifePlannerNotificationsTab({
         )
             return;
         let active = true;
+        setChecking(true);
+        setEnabled(null);
+        setStatus('Checking reminder status');
         void navigator.serviceWorker.ready
             .then(reconcilePlannerPush)
             .then((result) => {
@@ -140,14 +144,11 @@ export default function LifePlannerNotificationsTab({
                 setEnabled(result);
                 setStatus(result ? 'Enabled on this browser' : 'Not enabled');
             })
-            .catch((error) => {
-                if (active) {
-                    setStatus(
-                        error instanceof Error
-                            ? error.message
-                            : 'Unable to verify reminder status'
-                    );
-                }
+            .catch(() => {
+                if (active) setStatus('Unable to verify reminder status');
+            })
+            .finally(() => {
+                if (active) setChecking(false);
             });
         return () => {
             active = false;
@@ -159,14 +160,44 @@ export default function LifePlannerNotificationsTab({
         setBusy(true);
         try {
             const registration = await navigator.serviceWorker.ready;
-            const result = await enablePlannerPush(registration);
+            const result = await enablePlannerPush(
+                registration,
+                plannerText('Life Planner test notification')
+            );
             setEnabled(result);
-            setEvidence(result.testEvidence);
             setStatus('Enabled and tested');
         } catch (error) {
             setStatus(
                 error instanceof Error ? error.message : 'Push setup failed'
             );
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    async function testDelivery(): Promise<void> {
+        if (!enabled || busy) return;
+        setBusy(true);
+        setStatus('Sending test notification');
+        try {
+            const result = await sendPlannerPushTest(
+                enabled.subscriptionSetEtag,
+                plannerText('Life Planner test notification')
+            );
+            if (!acceptedVisiblePushTest(result))
+                throw new Error('PUSH_TEST_NOT_ACCEPTED');
+            setStatus('Enabled and tested');
+        } catch {
+            // A 404/410 may have retired this device. Refresh without resending.
+            try {
+                const current = await reconcilePlannerPush(
+                    await navigator.serviceWorker.ready
+                );
+                setEnabled(current);
+                setStatus(current ? 'PUSH_TEST_NOT_ACCEPTED' : 'Not enabled');
+            } catch {
+                setStatus('Unable to verify reminder status');
+            }
         } finally {
             setBusy(false);
         }
@@ -184,7 +215,6 @@ export default function LifePlannerNotificationsTab({
             );
             setEnabled(null);
             setStatus('Not enabled');
-            setEvidence(undefined);
         } catch (error) {
             setStatus(
                 error instanceof Error
@@ -229,21 +259,22 @@ export default function LifePlannerNotificationsTab({
                 >
                     {plannerText(status)}
                 </p>
-                {evidence && (
-                    <p
-                        role="status"
-                        className="mt-2 text-sm text-blue-900 dark:text-blue-100"
-                    >
-                        {plannerText('Test shown:')} {evidence.title} ·{' '}
-                        {evidence.local_start}
-                    </p>
-                )}
-                <div className="mt-4">
+                <div className="mt-4 flex flex-wrap gap-2">
+                    {enabled && (
+                        <button
+                            type="button"
+                            className={buttonClass}
+                            disabled={busy || checking}
+                            onClick={testDelivery}
+                        >
+                            {plannerText('Send a test to all devices')}
+                        </button>
+                    )}
                     {enabled ? (
                         <button
                             type="button"
                             className={buttonClass}
-                            disabled={busy}
+                            disabled={busy || checking}
                             onClick={disable}
                         >
                             {plannerText('Disable block reminders')}
@@ -254,6 +285,7 @@ export default function LifePlannerNotificationsTab({
                             className={`${buttonClass} !border-blue-600 !bg-blue-600 !text-white hover:!bg-blue-700`}
                             disabled={
                                 busy ||
+                                checking ||
                                 !pushSupported ||
                                 Notification.permission === 'denied'
                             }

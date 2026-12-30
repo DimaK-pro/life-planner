@@ -409,7 +409,7 @@ it('recovers a lost create response or endpoint collision without unsubscribing 
     expect(unsubscribe).not.toHaveBeenCalled();
 });
 
-it('reload never promotes an active row unless a fresh visible push test succeeds', async () => {
+it('reopening settings reads this device without sending another test', async () => {
     const activeRegistration = {
         pushManager: { getSubscription: jest.fn(async () => subscription) },
     } as unknown as ServiceWorkerRegistration;
@@ -439,8 +439,12 @@ it('reload never promotes an active row unless a fresh visible push test succeed
             )
         );
 
-    await expect(reconcilePlannerPush(activeRegistration)).rejects.toThrow(
-        'PUSH_TEST_NOT_ACCEPTED'
+    const active = await reconcilePlannerPush(activeRegistration);
+    expect(active).toMatchObject({ subscription, version: 3 });
+    expect(active?.testEvidence).toBeUndefined();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect((global.fetch as jest.Mock).mock.calls[0][0]).toMatch(
+        /push-subscriptions$/
     );
     expect(unsubscribe).not.toHaveBeenCalled();
 });
