@@ -1,7 +1,6 @@
 const fs = require('node:fs/promises');
 const https = require('node:https');
 const net = require('node:net');
-const { assertSameAddressSet } = require('./endpointPolicy');
 
 function requestOnce({ details, address, httpsRequest, timeoutMs = 10000 }) {
     return new Promise((resolve, reject) => {
@@ -132,11 +131,9 @@ function createPushProvider({
         throw new Error('TEST_PUSH_SINK_FORBIDDEN');
     return {
         async send(subscription, payload) {
+            // Providers rotate public IPs. Validate all current answers on each
+            // send and pin one for this request only, preserving TLS by hostname.
             const current = await validate(subscription.endpoint);
-            assertSameAddressSet(
-                subscription.approved_addresses,
-                current.addresses
-            );
             if (sinkPath) {
                 await fs.appendFile(sinkPath, `${JSON.stringify(payload)}\n`, {
                     mode: 0o600,
@@ -151,6 +148,8 @@ function createPushProvider({
                 JSON.stringify(payload),
                 { TTL: 600, urgency: 'normal' }
             );
+            if (details.endpoint !== subscription.endpoint)
+                throw new Error('PUSH_ENDPOINT_MISMATCH');
             return requestOnce({
                 details,
                 address: current.addresses[0],

@@ -1,4 +1,5 @@
 const { sha256Jcs } = require('../domain/canonical-json');
+const { subscriptionExpired } = require('./endpointPolicy');
 
 function createPushTestService({
     sequelize,
@@ -181,22 +182,9 @@ function createPushTestService({
             );
             if (ambiguous) throw ambiguous.reason;
 
-            const revocations = [];
-            for (let index = 0; index < settled.length; index += 1) {
-                const result = settled[index];
-                const code =
-                    result.status === 'fulfilled'
-                        ? result.value.statusCode
-                        : result.reason?.statusCode;
-                if (
-                    code === 404 ||
-                    code === 410 ||
-                    ['INVALID_PUSH_ENDPOINT', 'PUSH_DNS_REBIND'].includes(
-                        result.reason?.code
-                    )
-                )
-                    revocations.push(snapshot[index]);
-            }
+            const revocations = snapshot.filter((_, index) =>
+                subscriptionExpired(settled[index])
+            );
             const statusCodes = settled.map((item) =>
                 item.status === 'fulfilled'
                     ? item.value.statusCode

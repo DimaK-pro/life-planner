@@ -7,6 +7,9 @@ const {
     createPushProvider,
     requestOnce,
 } = require('../../../../../modules/planner/push/provider');
+const {
+    validatePushEndpoint,
+} = require('../../../../../modules/planner/push/endpointPolicy');
 
 test('deterministic sink is test-only and stores no subscription secret', async () => {
     const directory = await mkdtemp(
@@ -107,7 +110,24 @@ test('real provider pins the approved connect address and makes exactly one requ
     lookup('push.example.test', {}, callback);
     expect(callback).toHaveBeenCalledWith(null, '93.184.216.34', 4);
 });
-test('DNS-set change and redirect both fail without a second request', async () => {
+test('requires the destination to match the validated subscription', async () => {
+    const httpsRequest = requestHarness(201);
+    const provider = createPushProvider({
+        nodeEnv: 'test',
+        webPush: {
+            generateRequestDetails: () => ({
+                endpoint: 'https://other.example.test/x',
+            }),
+        },
+        validate: async () => ({ addresses: ['93.184.216.34'] }),
+        httpsRequest,
+    });
+    await expect(
+        provider.send({ endpoint: 'https://push.example.test/x' }, {})
+    ).rejects.toThrow('PUSH_ENDPOINT_MISMATCH');
+    expect(httpsRequest).not.toHaveBeenCalled();
+});
+test('a rotated public pool is revalidated and pinned once, without following redirects', async () => {
     const subscription = {
         endpoint: 'https://push.example.test/x',
         keys: { auth: 'a', p256dh: 'p' },
@@ -121,28 +141,73 @@ test('DNS-set change and redirect both fail without a second request', async () 
             body: Buffer.alloc(0),
         })),
     };
-    const reboundRequest = requestHarness(201);
-    const rebound = createPushProvider({
+    const resolve = jest.fn(async () => ['93.184.216.35', '93.184.216.36']);
+    const validate = (endpoint) =>
+        validatePushEndpoint(endpoint, {
+            allowedHosts: new Set(['push.example.test']),
+            resolve,
+        });
+    const rotatedRequest = requestHarness(201);
+    const rotated = createPushProvider({
         nodeEnv: 'test',
         webPush,
-        httpsRequest: reboundRequest,
-        validate: async () => ({ addresses: ['93.184.216.35'] }),
+        httpsRequest: rotatedRequest,
+        validate,
     });
-    await expect(rebound.send(subscription, {})).rejects.toMatchObject({
-        code: 'INVALID_PUSH_ENDPOINT',
+    await expect(rotated.send(subscription, {})).resolves.toEqual({
+        statusCode: 201,
     });
-    expect(reboundRequest).not.toHaveBeenCalled();
+    expect(rotatedRequest).toHaveBeenCalledTimes(1);
+    const [url, options] = rotatedRequest.mock.calls[0];
+    expect(url).toBe(subscription.endpoint);
+    const callback = jest.fn();
+    options.agent.options.lookup('push.example.test', { all: true }, callback);
+    expect(callback).toHaveBeenCalledWith(null, [
+        { address: '93.184.216.35', family: 4 },
+    ]);
+    expect(resolve).toHaveBeenCalledTimes(1);
     const redirectRequest = requestHarness(302);
     const redirect = createPushProvider({
         nodeEnv: 'test',
         webPush,
         httpsRequest: redirectRequest,
-        validate: async () => ({ addresses: ['93.184.216.34'] }),
+        validate,
     });
     await expect(redirect.send(subscription, {})).rejects.toThrow(
         'PUSH_REDIRECT_FORBIDDEN'
     );
     expect(redirectRequest).toHaveBeenCalledTimes(1);
+});
+test.each([
+    ['unavailable', null],
+    ['empty', []],
+    ['private', ['127.0.0.1']],
+    ['mixed', ['93.184.216.34', '::1']],
+])('never uses a cached IP when current DNS is %s', async (_, addresses) => {
+    const httpsRequest = requestHarness(201);
+    const provider = createPushProvider({
+        nodeEnv: 'test',
+        webPush: {},
+        httpsRequest,
+        validate: (endpoint) =>
+            validatePushEndpoint(endpoint, {
+                allowedHosts: new Set(['push.example.test']),
+                resolve: async () => {
+                    if (!addresses) throw new Error('DNS unavailable');
+                    return addresses;
+                },
+            }),
+    });
+    await expect(
+        provider.send(
+            {
+                endpoint: 'https://push.example.test/x',
+                approved_addresses: ['93.184.216.34'],
+            },
+            {}
+        )
+    ).rejects.toMatchObject({ code: 'INVALID_PUSH_ENDPOINT' });
+    expect(httpsRequest).not.toHaveBeenCalled();
 });
 test.each([
     [

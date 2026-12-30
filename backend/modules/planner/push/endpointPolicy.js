@@ -63,16 +63,17 @@ async function validatePushEndpoint(endpoint, { allowedHosts, resolve }) {
     return { endpoint: url.toString(), hostname, addresses };
 }
 
-function assertSameAddressSet(approved, current) {
-    if (
-        JSON.stringify([...approved].sort()) !==
-        JSON.stringify([...current].sort())
-    )
-        throw invalidEndpoint();
+// A local validation or transport error says nothing about a subscription's
+// lifetime. Only a completed response from the push service can retire it.
+function subscriptionExpired(result) {
+    return (
+        result.status === 'fulfilled' &&
+        [404, 410].includes(result.value.statusCode)
+    );
 }
 
 module.exports = {
-    assertSameAddressSet,
+    subscriptionExpired,
     createEndpointResolver,
     invalidEndpoint,
     validatePushEndpoint,

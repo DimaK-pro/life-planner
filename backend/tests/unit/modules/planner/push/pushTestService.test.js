@@ -255,6 +255,21 @@ test('concurrent same-hash follower remains ambiguous for a newly created reserv
     ]);
 });
 
+test('failed local validation does not revoke a subscription or retry a test', async () => {
+    const context = fixture(
+        jest.fn().mockRejectedValue({ code: 'INVALID_PUSH_ENDPOINT' })
+    );
+    const result = await context.sendPushTest({
+        ownerId: 1,
+        requestId: REQUEST,
+        expectedSetEtag: 'set-1',
+        title: 'test',
+    });
+    expect(result).toMatchObject({ attempted: 1, accepted: 0, failed: 1 });
+    expect(context.revoked).toEqual([]);
+    expect(context.send).toHaveBeenCalledTimes(1);
+});
+
 test.each([404, 410])(
     'conditionally revokes status %i and returns no endpoint material',
     async (statusCode) => {

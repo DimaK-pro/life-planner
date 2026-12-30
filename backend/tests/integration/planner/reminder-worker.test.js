@@ -378,6 +378,21 @@ test.each([
     }
 );
 
+test('a local DNS rejection keeps the subscription and never replays the reminder', async () => {
+    provider.send.mockRejectedValueOnce({ code: 'INVALID_PUSH_ENDPOINT' });
+    await seed({});
+    await run();
+    await run();
+    expect(provider.send).toHaveBeenCalledTimes(1);
+    expect(subscriptions.revokeIfVersion).not.toHaveBeenCalled();
+    expect((await Action.findOne()).metadata).toMatchObject({
+        in_app_accepted: 1,
+        attempted: 1,
+        accepted: 0,
+        failed: 1,
+    });
+});
+
 test('ambiguous optional push and a JavaScript clock skew remain one-shot', async () => {
     jest.spyOn(Date, 'now').mockReturnValue(NOW + 86400000);
     const row = await seed({});

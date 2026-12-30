@@ -1,5 +1,6 @@
 const { Op } = require('sequelize');
 const { taskNamesByBlock } = require('./reminderText');
+const { subscriptionExpired } = require('../push/endpointPolicy');
 
 function createReminderRepository({
     ScheduleBlock,
@@ -214,13 +215,7 @@ function createReminderRepository({
                     : result.reason?.statusCode || 0
             );
             for (let index = 0; index < codes.length; index += 1)
-                if (
-                    codes[index] === 404 ||
-                    codes[index] === 410 ||
-                    ['INVALID_PUSH_ENDPOINT', 'PUSH_DNS_REBIND'].includes(
-                        results[index].reason?.code
-                    )
-                )
+                if (subscriptionExpired(results[index]))
                     await subscriptions.revokeIfVersion(
                         ownerId,
                         snapshot[index].uid,
