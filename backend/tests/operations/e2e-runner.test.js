@@ -74,7 +74,16 @@ function applyPreviewPage(status) {
             getByLabel: () => ({
                 first: () => ({ isVisible: async () => false }),
             }),
-            getByRole: () => button,
+            getByRole: (role) => {
+                expect(role).toBe('dialog');
+                return {
+                    getByRole: (child, options) => {
+                        expect(child).toBe('button');
+                        expect(options.name.test('Apply changes')).toBe(true);
+                        return button;
+                    },
+                };
+            },
             waitForResponse: async (predicate) => {
                 expect(predicate(response)).toBe(true);
                 return response;
